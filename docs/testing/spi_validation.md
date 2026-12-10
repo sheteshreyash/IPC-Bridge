@@ -27,7 +27,7 @@ Validate:
 ## Connections
 
 | Jetson Pin | Function | STM32 |
-|---|---|---|
+| --- | --- | --- |
 | 19 | MOSI | PA7 / SPI1_MOSI |
 | 21 | MISO | PA6 / SPI1_MISO |
 | 23 | SCLK | PA5 / SPI1_SCK |
@@ -74,4 +74,5 @@ docs/testing/jetson_spi_loopback.md
 ```
 
 docs/testing/jetson_spi_loopback.md
-```
+
+```text

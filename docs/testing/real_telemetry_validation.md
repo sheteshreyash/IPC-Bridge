@@ -1,4 +1,6 @@
-# Sprint 4 — Real Telemetry End-to-End Validation
+# Sprint 5 — Real Telemetry End-to-End Validation
+
+**Status: planned for Sprint 5.** Sprint 4 is standalone bare-metal firmware; the existing Sprint 3 dummy telemetry ABI and transport remain unchanged. This document is a design/test plan, not evidence of real sensor IPC validation.
 
 ## Objective
 

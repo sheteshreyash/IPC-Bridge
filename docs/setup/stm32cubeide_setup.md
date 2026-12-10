@@ -31,3 +31,7 @@ STM32CubeIDE is used to:
 - Build successfully
 - Flash successfully
 - See serial data in terminal
+
+## Sprint 4 project
+
+Import `/firmware/stm32/cubeide_projects/sprint4-baremetal-2` via File > Import > General > Existing Projects into Workspace (repository-relative path). Project name is `sprint4-baremetal-2`; do not overwrite Sprint 3. Original CubeMX firmware package: STM32Cube FW_H7 V1.11.2. Clean/build Debug and verify the ELF matches this project. Confirm math library linkage (`-lm`, normally supplied by CubeIDE). Keep host-only tests outside embedded source paths. Flash and capture startup UART plus Live Expressions. See project README for details.

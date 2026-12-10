@@ -39,4 +39,4 @@ A clean stream of telemetry lines produced under FreeRTOS task control.
 
 This test remains useful as an STM32-side diagnostic.
 
-During Sprint 4, UART is used to validate real MPU-9250 measurements before those measurements are transmitted through the Jetson IPC bridge.
+Sprint 4 uses UART in a standalone bare-metal application, not a running RTOS task. Reapply the scheduler validation when integrating real sensor IPC in Sprint 5.
