@@ -15,7 +15,7 @@ Validate:
 - interrupt frequency
 - stable interrupt handling
 
-This validation establishes the IRQ infrastructure reused by Sprint 4.
+This validation establishes the IRQ infrastructure planned for reuse by Sprint 5.
 
 ## Platform
 

@@ -1,29 +1,23 @@
-# Sprint 4 — MPU-9250 Real Sensor Integration
+# Sprint 4 — Bare-metal IMU integration and attitude estimation
 
 ## Goal
 
-Replace the deterministic dummy telemetry source used in Sprint 3 with real measurements from the MPU-9250 GY-9250 sensor module while preserving the established STM32-to-Jetson IPC architecture.
+Validate physical sensor acquisition and relative attitude on the STM32 independently of the previously demonstrated dummy-data Linux IPC pipeline. Integration of real samples into that pipeline is moved to Sprint 5.
 
----
+## Delivered
 
-## Why Sprint 4 Exists
+1. SPI3 master and manual chip-select for the MPU9250; identity and configuration readback.
+2. Data-ready-polled 14-byte accelerometer/temperature/gyroscope burst reads at nominal 100 Hz.
+3. Stationary 500-sample gyroscope bias calibration and guided six-face accelerometer calibration implementation (disabled on the suspended mount).
+4. AK8963 internal auxiliary I2C master driver; factory sensitivity adjustment, little-endian decoding, axis alignment and data validity counters.
+5. Gyro range increased to ±500 degrees/s, with matching sensitivity and readback.
+6. Mahony-style quaternion observer, measured integration interval, local magnetic reference, disturbance gates and relative zero reference.
+7. UART diagnostics and CubeIDE Live Expressions; SWV variables exposed but timeline not verified.
 
-Sprint 3 proved that the Linux IPC infrastructure works independently of physical sensor hardware.
+## Acceptance
 
-The system successfully demonstrated:
+Observed HTerm logs showed functional stationary/dynamic sensor acquisition, gyro calibration, magnetic samples and stationary relative attitude. Live Expressions resolved the attitude variables. See [validation evidence](../testing/baremetal_imu_validation.md). The assembled release project requires a clean CubeIDE build and flash before tagging.
 
-```text
-STM32 dummy telemetry
-        ↓
-SPI
-        ↓
-DATA_READY IRQ
-        ↓
-Jetson kernel driver
-        ↓
-kfifo
-        ↓
-/dev/telem0
-        ↓
-userspace
-```
+## Deferred
+
+Full accelerometer/magnetometer calibration, quantitative dynamic attitude accuracy, endurance and SWV graph troubleshooting. FreeRTOS scheduling, real sensor packet exchange, error-state EKF, Jetson testing and system profiling are Sprint 5 work. No real sensor IPC is claimed for Sprint 4.

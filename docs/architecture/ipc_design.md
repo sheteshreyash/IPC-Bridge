@@ -1,4 +1,6 @@
-# Sprint 4 IPC Design
+# Sprint 5 IPC Design
+
+**Status: planned for Sprint 5.** Sprint 4 is standalone bare-metal firmware; the existing Sprint 3 dummy telemetry ABI and transport remain unchanged. This document is a design/test plan, not evidence of real sensor IPC validation.
 
 ## Purpose
 
@@ -6,7 +8,7 @@ This document defines the IPC architecture used after replacing Sprint 3 dummy t
 
 The Linux-side IPC design established in Sprint 3 remains unchanged.
 
-Sprint 4 changes the telemetry source rather than redesigning the transport.
+Sprint 5 changes the telemetry source rather than redesigning the transport.
 
 ---
 
@@ -28,7 +30,7 @@ Sprint 4 changes the telemetry source rather than redesigning the transport.
 
 ## System Roles
 
-### STM32H743ZI
+### STM32H753ZI
 
 The STM32 is responsible for:
 
@@ -49,7 +51,7 @@ The MPU-9250 provides:
 - 3-axis gyroscope
 - 3-axis magnetometer
 
-The initial Sprint 4 telemetry ABI uses the accelerometer and gyroscope fields already present in `telem0_packet_t`.
+The initial Sprint 5 telemetry ABI uses the accelerometer and gyroscope fields already present in `telem0_packet_t`.
 
 ### Jetson Nano
 

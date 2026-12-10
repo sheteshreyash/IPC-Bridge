@@ -6,7 +6,7 @@ This file stores timing and performance measurements for the IPC Bridge.
 
 Sprint 3 established the baseline using deterministic dummy telemetry.
 
-Sprint 4 introduces real MPU-9250 data.
+Sprint 4 introduces standalone real MPU-9250 acquisition; real packet latency is a Sprint 5 metric.
 
 ---
 
@@ -42,7 +42,9 @@ Record:
 
 ---
 
-## Sprint 4 Sensor Baseline
+## Sprint 5 system benchmark plan
+
+Sprint 4 observed approximately 100 Hz sensor acquisition in short UART captures; no end-to-end sensor IPC latency or CPU profiling has been measured.
 
 Record:
 

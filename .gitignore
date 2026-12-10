@@ -107,3 +107,13 @@ user/**/build/
 
 # Generic
 *.tmp
+
+# Sprint 4: retain reproducible CubeIDE project metadata
+!/firmware/stm32/cubeide_projects/sprint4-baremetal/.project
+!/firmware/stm32/cubeide_projects/sprint4-baremetal/.cproject
+!/firmware/stm32/cubeide_projects/sprint4-baremetal/.mxproject
+!/firmware/stm32/cubeide_projects/sprint4-baremetal/.settings/
+!/firmware/stm32/cubeide_projects/sprint4-baremetal/.settings/*.prefs
+!/firmware/stm32/cubeide_projects/sprint4-baremetal/.settings/language.settings.xml
+*.cyclo
+*.list

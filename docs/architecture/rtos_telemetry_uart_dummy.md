@@ -1,28 +1,7 @@
-# Sprint 4 RTOS Telemetry Source
+# RTOS telemetry source — Sprint 3 baseline / Sprint 5 plan
 
-## Purpose
+Sprint 3 produces deterministic dummy measurements under FreeRTOS, builds the existing packet and signals DATA_READY for Jetson SPI transactions. Its implementation is preserved.
 
-This document defines the RTOS-based telemetry generation path that feeds the IPC bridge in Sprint 3.
-WE have replaced the Sprint 3 dummy telemetry source with real measurements from the MPU-9250 sensor.
+Sprint 4 processes real IMU samples in a standalone blocking application; it does not replace the RTOS producer or start the scheduler.
 
-## Current role of telemetry task
-
-The telemetry task remains the producer of dummy telemetry data, but the output now feeds the SPI + GPIO IPC path toward the Jetson Nano.
-
-## Responsibilities
-
-- generate dummy telemetry
-- maintain sequence count
-- maintain uptime timestamp
-- prepare packet for transport
-- trigger data-ready notification
-- optionally keep UART debug output for visibility
-
-## Why this exists
-
-Sprint 4 introduces real sensor data while maintaining the existing IPC infrastructure.
-
-## Relationship to later sprints
-
-- Sprint 5: real sensor data is fully integrated into the Linux transport path
-- Sprint 6: the Linux transport path is redesigned to support multiple telemetry sources alongside the visualization telemetry source
+Sprint 5 will introduce task-driven real sensor acquisition, coherent sample exchange and telemetry publication. Preserve the 36-byte ABI initially, and version any extension.
