@@ -16,8 +16,9 @@ Status: initial targeted review; not a full source audit or build. Baseline tag 
 | `docker/Dockerfile`, `.github/workflows/container.yml` | Host environment and main-triggered publication. Add actual target build and versioned image publishing. |
 
 ## Decision log (proposed unless user has already agreed)
+
 | ID | Decision | State |
-|---|---|---|
+| --- | --- | --- |
 | D01 | FreeRTOS, ESKF, real Jetson telemetry belong to Sprint 5 | Agreed in prior sprint closure |
 | D02 | Preserve Sprint 1–4 history; new separate Sprint 5 CubeIDE project | Proposed |
 | D03 | Integrate Mahony + real IPC before ESKF | Proposed |
@@ -28,9 +29,11 @@ Status: initial targeted review; not a full source audit or build. Baseline tag 
 | D08 | Quantitative test criteria provisional until bench baseline | Proposed |
 
 ## Inputs required for implementation
+
 Final local Sprint 4 CubeIDE ZIP (including project metadata), exact repository checkout and branch status, Sprint 3 source/build instructions, actual Jetson model/carrier and OS/kernel/pinmux information, confirmed wiring, current calibration capability and baseline test logs. Public repository URL is already known; do not require user to repeat it. Check local firmware against tag and reconcile manual edits before porting.
 
 ## Source references
+
 - [Tagged repository](https://github.com/sheteshreyash/IPC-Bridge/tree/v0.4-sprint4)
 - [Existing Sprint 5 roadmap at main](https://github.com/sheteshreyash/IPC-Bridge/blob/main/docs/sprint_notes/sprint5.md)
 - [Shared header](https://github.com/sheteshreyash/IPC-Bridge/blob/v0.4-sprint4/shared/telem0_protocol.h)

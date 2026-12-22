@@ -11,7 +11,7 @@ The project uses the original hard-float Cortex-M7 build flags and the supplied 
 ## Implemented
 
 | Task | Priority | Stack bytes | Behavior |
-|---|---|---:|---|
+| --- | --- | ---: | --- |
 | SensorTask | High | 4096 | Sole SPI3 owner; initialize, 3-second warmup, 500 stable gyro samples, AK8963 init, data-ready polling with RTOS sleeps |
 | AttitudeTask | AboveNormal | 4096 | Ordered depth-8 queue; existing Mahony filter; 50 stable samples for reference |
 | DebugTask | Low | 3072 | UART snapshots, approximately 4–5 Hz; health every fifth report |

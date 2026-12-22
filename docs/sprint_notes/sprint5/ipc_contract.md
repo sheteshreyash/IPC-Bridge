@@ -3,6 +3,7 @@
 Status: proposed semantics for Sprint 5 real-sensor mode; review against Sprint 3 producer and reader before implementation. Wire layout is frozen by `shared/telem0_protocol.h`.
 
 ## Legacy 36-byte format
+
 | Offset | Type | Field | Sprint 5 real-mode meaning |
 |---:|---|---|---|
 | 0 | uint32 | magic | 0x54454C4D |

@@ -3,7 +3,7 @@
 Status: planned. Numbers below are initial engineering acceptance targets, not measured results or guarantees. Review after baseline measurements before changing targets.
 
 | ID | Requirement | Acceptance evidence |
-|---|---|---|
+| --- | --- | --- |
 | S5-R01 | Reproduce Sprint 4 on a clean project and Sprint 3 IPC on the target | Build logs, flash identity, UART and known packet capture |
 | S5-R02 | Scheduled acquisition with sensor ownership confined to one task | 100 Hz nominal, fresh samples, no silent queue drops |
 | S5-R03 | Startup bias estimation and explicit sensor quality state | Calibrated gyro; invalid startup not published; accel/mag calibration status reported |
@@ -17,8 +17,9 @@ Status: planned. Numbers below are initial engineering acceptance targets, not m
 | S5-R11 | Reproduce build and release environment | Clean builds, versioned artifacts and CI records |
 
 ## Milestones and gates
+
 | Milestone | Scope | Exit gate |
-|---|---|---|
+| --- | --- | --- |
 | M0 | Documentation and baseline | Review design, inventory exact source and hardware |
 | M1 | RTOS sensor pipeline | Scheduler running; calibrated data + Mahony UART at target rate |
 | M2 | Restore dummy IPC | Golden packet received at Jetson, recovery tested |
