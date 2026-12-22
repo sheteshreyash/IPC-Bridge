@@ -30,7 +30,7 @@ Linux:
 ## Wiring
 
 | Jetson Pin | Function |
-|---|---|
+| --- | --- |
 | 19 | MOSI |
 | 21 | MISO |
 
