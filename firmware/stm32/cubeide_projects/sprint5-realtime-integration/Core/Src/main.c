@@ -23,6 +23,7 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "sprint5_app.h"
+#include "s5_ipc.h"
 
 /* USER CODE END Includes */
 
@@ -176,6 +177,8 @@ int main(void)
   ledTaskHandle = osThreadNew(StartLedTask, NULL, &ledTask_attributes);
 
   /* USER CODE BEGIN RTOS_THREADS */
+  static const osThreadAttr_t ipc_attr = { .name="IpcTask", .priority=osPriorityNormal, .stack_size=2048U };
+  if (!osThreadNew(S5_IpcTask, NULL, &ipc_attr)) Error_Handler();
   if (!sensorTaskHandle || !attitudeTaskHandle || !debugTaskHandle || !ledTaskHandle) Error_Handler();
   /* USER CODE END RTOS_THREADS */
 
