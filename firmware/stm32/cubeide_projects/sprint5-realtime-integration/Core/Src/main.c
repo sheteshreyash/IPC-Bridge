@@ -152,7 +152,7 @@ int main(void)
   /* USER CODE END 2 */
 
   /* Init scheduler */
-  if (osKernelInitialize() != osOK) Error_Handler();
+  osKernelInitialize();
 
   /* USER CODE BEGIN RTOS_MUTEX */
   /* add mutexes, ... */
@@ -171,12 +171,20 @@ int main(void)
   /* USER CODE END RTOS_QUEUES */
 
   /* Create the thread(s) */
+  /* creation of sensorTask */
   sensorTaskHandle = osThreadNew(StartSensorTask, NULL, &sensorTask_attributes);
+
+  /* creation of attitudeTask */
   attitudeTaskHandle = osThreadNew(StartAttitudeTask, NULL, &attitudeTask_attributes);
+
+  /* creation of debugTask */
   debugTaskHandle = osThreadNew(StartDebugTask, NULL, &debugTask_attributes);
+
+  /* creation of ledTask */
   ledTaskHandle = osThreadNew(StartLedTask, NULL, &ledTask_attributes);
 
   /* USER CODE BEGIN RTOS_THREADS */
+  if (!sensorTaskHandle || !attitudeTaskHandle || !debugTaskHandle || !ledTaskHandle) Error_Handler();
   static const osThreadAttr_t ipc_attr = { .name="IpcTask", .priority=osPriorityNormal, .stack_size=2048U };
   if (!osThreadNew(S5_IpcTask, NULL, &ipc_attr)) Error_Handler();
   if (!sensorTaskHandle || !attitudeTaskHandle || !debugTaskHandle || !ledTaskHandle) Error_Handler();
@@ -187,8 +195,7 @@ int main(void)
   /* USER CODE END RTOS_EVENTS */
 
   /* Start scheduler */
-  if (osKernelStart() != osOK) Error_Handler();
-  Error_Handler();
+  osKernelStart();
 
   /* We should never get here as control is now taken by the scheduler */
 
@@ -424,7 +431,10 @@ static void MX_GPIO_Init(void)
   __HAL_RCC_GPIOE_CLK_ENABLE();
 
   /*Configure GPIO pin Output Level */
-  HAL_GPIO_WritePin(GPIOB, LD1_GREEN_Pin|DATA_READY_Pin|LD3_RED_Pin, GPIO_PIN_RESET);
+  HAL_GPIO_WritePin(GPIOB, LD1_GREEN_Pin|LD3_RED_Pin, GPIO_PIN_RESET);
+
+  /*Configure GPIO pin Output Level */
+  HAL_GPIO_WritePin(DATA_READY_GPIO_Port, DATA_READY_Pin, GPIO_PIN_RESET);
 
   /*Configure GPIO pin Output Level */
   HAL_GPIO_WritePin(MPU_CS_GPIO_Port, MPU_CS_Pin, GPIO_PIN_SET);
@@ -432,12 +442,19 @@ static void MX_GPIO_Init(void)
   /*Configure GPIO pin Output Level */
   HAL_GPIO_WritePin(LD2_YELLOW_GPIO_Port, LD2_YELLOW_Pin, GPIO_PIN_RESET);
 
-  /*Configure GPIO pins : LD1_GREEN_Pin DATA_READY_Pin LD3_RED_Pin */
-  GPIO_InitStruct.Pin = LD1_GREEN_Pin|DATA_READY_Pin|LD3_RED_Pin;
+  /*Configure GPIO pins : LD1_GREEN_Pin LD3_RED_Pin */
+  GPIO_InitStruct.Pin = LD1_GREEN_Pin|LD3_RED_Pin;
   GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
   HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
+
+  /*Configure GPIO pin : DATA_READY_Pin */
+  GPIO_InitStruct.Pin = DATA_READY_Pin;
+  GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+  GPIO_InitStruct.Pull = GPIO_NOPULL;
+  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_HIGH;
+  HAL_GPIO_Init(DATA_READY_GPIO_Port, &GPIO_InitStruct);
 
   /*Configure GPIO pin : MPU_CS_Pin */
   GPIO_InitStruct.Pin = MPU_CS_Pin;
@@ -465,9 +482,9 @@ static void MX_GPIO_Init(void)
 /* USER CODE END Header_StartSensorTask */
 void StartSensorTask(void *argument)
 {
-  /* USER CODE BEGIN StartSensorTask */
+  /* USER CODE BEGIN 5 */
   Sprint5_SensorTask(argument);
-  /* USER CODE END StartSensorTask */
+  /* USER CODE END 5 */
 }
 
 /* USER CODE BEGIN Header_StartAttitudeTask */
