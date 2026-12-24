@@ -35,7 +35,7 @@ int Sprint5_Init(void) {
     sensor_latest=xQueueCreate(1,sizeof(SensorReport));
     attitude_latest=xQueueCreate(1,sizeof(S5Attitude));
     if (!ordered || !sensor_latest || !attitude_latest) return 0;
-    return 1;
+    return S5_IpcInit();
 }
 static void publish(SensorReport *r) {
     r->stack_words=(uint32_t)uxTaskGetStackHighWaterMark(NULL);
@@ -102,6 +102,10 @@ void Sprint5_SensorTask(void *arg) {
             else r.mag_err++;
         }
         if (xQueueSend(ordered,&s,0)!=pdPASS) r.drops++;
+        int rail=s.clipped;
+        for (int i=0;i<3;i++)
+            if (raw.accel_raw[i]>=32760 || raw.accel_raw[i]<=-32760) rail=1;
+        S5_IpcPublish(s.seq,s.ms,s.accel,s.gyro,rail);
         r.sample=s; r.accepted++; r.sample_valid=1; publish(&r);
     }
 }
@@ -121,7 +125,7 @@ void Sprint5_AttitudeTask(void *arg) {
 }
 void Sprint5_DebugTask(void *arg) {
     (void)arg; SensorReport r; S5Attitude a; char line[384]; unsigned report_count=0;
-    const char hello[]="\r\n=== SPRINT 5 M2 RTOS; SPI1 DUMMY 36B ===\r\n";
+    const char hello[]="\r\n=== SPRINT 5 M3 RTOS SPI1 REAL 36B ===\r\n";
     (void)HAL_UART_Transmit(&huart3,(uint8_t*)hello,sizeof(hello)-1U,100);
     for (;;) {
         r=(SensorReport){0}; a=(S5Attitude){0};

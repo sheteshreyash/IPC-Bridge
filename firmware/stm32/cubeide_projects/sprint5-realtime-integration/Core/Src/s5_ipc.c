@@ -1,8 +1,9 @@
 #include "s5_ipc.h"
-#include "s5_dummy.h"
+#include "s5_real.h"
 #include "main.h"
 #include "FreeRTOS.h"
 #include "task.h"
+#include "queue.h"
 #include <stdio.h>
 
 extern SPI_HandleTypeDef hspi1;
@@ -11,8 +12,28 @@ static uint8_t tx[S5_BYTES], rx[S5_BYTES];
 volatile uint32_t sprint5_ipc_stack_words;
 typedef struct {
     uint32_t armed, done, timeout, error, reset, blocked, last_hal, active;
+    uint32_t skipped, stale, rejected, last_seq;
+    S5Measurement last;
 } IpcStats;
 static volatile IpcStats stats;
+
+/* One producer, one consumer. IPC cannot consume attitude queue entries. */
+static QueueHandle_t latest;
+int S5_IpcInit(void)
+{
+    latest=xQueueCreate(1,sizeof(S5Measurement));
+    return latest!=NULL;
+}
+
+void S5_IpcPublish(uint32_t source,uint32_t ms,const float a[3],const float g[3],int clipped)
+{
+    S5Measurement m;
+    if (clipped || !S5_Convert(&m,source,ms,a,g)) {
+        stats.rejected++;
+        return;
+    }
+    (void)xQueueOverwrite(latest,&m);
+}
 
 static void ready(GPIO_PinState level)
 {
@@ -61,14 +82,14 @@ static void recover(void)
     vTaskDelay(pdMS_TO_TICKS(100));
 }
 
-static void transfer(void)
+static void transfer(const S5Measurement *m)
 {
     uint32_t event=0;
     if (HAL_GPIO_ReadPin(GPIOA,GPIO_PIN_4)!=GPIO_PIN_SET) {
         stats.blocked++;
         return;
     }
-    S5_Dummy(tx,stats.armed);
+    S5_Real(tx,stats.armed,m);
     stats.active=1;
     if (HAL_SPI_TransmitReceive_IT(&hspi1,tx,rx,S5_BYTES)!=HAL_OK) {
         stats.error++;
@@ -92,6 +113,8 @@ static void transfer(void)
         stats.timeout++;
     } else if (event==1U && !hspi1.ErrorCode &&
                !hspi1.RxXferCount && !hspi1.TxXferCount) {
+        stats.last=*m;
+        stats.last_seq=stats.armed-1U;
         stats.done++;
         return;
     } else {
@@ -107,13 +130,19 @@ void S5_IpcTask(void *argument)
     ready(GPIO_PIN_RESET);
     /* PA4 NSS idle high with Jetson unplugged. Retain SPI1 AF5. */
     MODIFY_REG(GPIOA->PUPDR, 3U<<8, 1U<<8);
+    uint32_t prior=0;
     for (;;) {
-        TickType_t start=xTaskGetTickCount();
-        transfer();
+        S5Measurement m;
+        if (xQueueReceive(latest,&m,pdMS_TO_TICKS(100))==pdPASS) {
+            /* Sensor sequence starts at 1. Include acquisition gaps and overwrites. */
+            stats.skipped+=m.source-prior-1U;
+            prior=m.source;
+            if ((uint32_t)(HAL_GetTick()-m.ms)>20U) stats.stale++;
+            else transfer(&m);
+            /* Keep DATA_READY low between transactions, even after a late host. */
+            vTaskDelay(pdMS_TO_TICKS(2));
+        }
         sprint5_ipc_stack_words=uxTaskGetStackHighWaterMark(NULL);
-        TickType_t elapsed=xTaskGetTickCount()-start;
-        TickType_t period=pdMS_TO_TICKS(10);
-        vTaskDelay(elapsed+2U<period ? period-elapsed : 2U);
     }
 }
 
@@ -122,8 +151,13 @@ int S5_IpcReport(char *buf, size_t size)
     taskENTER_CRITICAL();
     IpcStats s=stats;
     taskEXIT_CRITICAL();
-    return snprintf(buf,size,"S5_IPC DUMMY ARM:%lu DONE:%lu TO:%lu ERR:%lu RST:%lu NSS_LOW:%lu HAL:%08lx BUSY:%lu STACK_W:%lu\r\n",
+    return snprintf(buf,size,"S5_IPC REAL ARM:%lu DONE:%lu TO:%lu ERR:%lu RST:%lu NSS_LOW:%lu HAL:%08lx BUSY:%lu STACK_W:%lu SKIP:%lu STALE:%lu REJ:%lu\r\nS5_TX OK:%u SEQ:%lu SRC:%lu US:%lu MG:%ld,%ld,%ld MDPS:%ld,%ld,%ld\r\n",
         (unsigned long)s.armed,(unsigned long)s.done,(unsigned long)s.timeout,
         (unsigned long)s.error,(unsigned long)s.reset,(unsigned long)s.blocked,
-        (unsigned long)s.last_hal,(unsigned long)s.active,(unsigned long)sprint5_ipc_stack_words);
+        (unsigned long)s.last_hal,(unsigned long)s.active,(unsigned long)sprint5_ipc_stack_words,
+        (unsigned long)s.skipped,(unsigned long)s.stale,(unsigned long)s.rejected,
+        (unsigned)(s.done!=0U),(unsigned long)s.last_seq,(unsigned long)s.last.source,
+        (unsigned long)(s.last.ms*1000U),
+        (long)s.last.mg[0],(long)s.last.mg[1],(long)s.last.mg[2],
+        (long)s.last.mdps[0],(long)s.last.mdps[1],(long)s.last.mdps[2]);
 }
