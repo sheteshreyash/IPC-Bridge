@@ -167,6 +167,8 @@ standard names. */
 #define USE_CUSTOM_SYSTICK_HANDLER_IMPLEMENTATION 0
 
 /* USER CODE BEGIN Defines */
+void S5_SwitchIn(int idle);
+#define traceTASK_SWITCHED_IN() S5_SwitchIn(pxCurrentTCB == xIdleTaskHandle)
 /* Section where parameter definitions can be added (for instance, to override default ones in FreeRTOS.h) */
 /* USER CODE END Defines */
 

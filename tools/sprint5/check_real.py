@@ -52,7 +52,11 @@ def run():
     p.add_argument(
         '--test', choices=['stream', 'still', 'move'], default='stream'
     )
+    p.add_argument('--min-seconds', type=int, default=0)
+    p.add_argument('--require-wrap', action='store_true')
     args = p.parse_args()
+    if args.min_seconds < 0 or (args.uart and (args.min_seconds or args.require_wrap)):
+        p.error('duration and wrap options require live capture and nonnegative time')
     if args.uart:
         if not args.csv:
             p.error('provide --csv with --uart')
@@ -68,6 +72,7 @@ def run():
                 stack.enter_context(open(args.csv, 'x', newline=''))
             )
             writer.writerow(HEADER)
+        wraps = 0
         prev = None
         jitter = []
         peak = norm_sum = elapsed = 0
@@ -108,9 +113,16 @@ def run():
                 if not 0 < dt <= 20000 or dt % 1000:
                     raise SystemExit(
                         'Invalid acquisition interval %d us at %d' % (dt, i))
+                wraps += ts < prev_ts
                 elapsed += dt
                 jitter.append(abs(dt - 10000))
             prev, prev_ts = seq, ts
+        print('MCU span %.3fs host span %.3fs timestamp wraps %d' %
+              (elapsed/1e6, now-start, wraps))
+        if min(elapsed/1e6, now-start) < args.min_seconds:
+            raise SystemExit('Capture shorter than requested duration')
+        if args.require_wrap and not wraps:
+            raise SystemExit('No timestamp wrap observed')
         jitter.sort()
         p99 = jitter[math.ceil(.99*len(jitter))-1]
         rate = len(jitter)*1e6/elapsed
