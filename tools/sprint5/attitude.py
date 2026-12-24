@@ -101,6 +101,8 @@ def main():
     src.add_argument('--log')
     parser.add_argument('--csv', required=True)
     parser.add_argument('--raw', help='save all UART lines for health and SPI checks')
+    parser.add_argument('--wait-boot', action='store_true',
+                        help='discard input until the next Sprint 5 boot banner')
     parser.add_argument('--plot', action='store_true')
     parser.add_argument('--png', help='save replay graph without a display')
     args = parser.parse_args()
@@ -115,6 +117,8 @@ def main():
     proc = None
     draw = chart(args.png) if args.log and (args.plot or args.png) else None
     points = deque(maxlen=300 if args.port else None)
+    waiting = args.wait_boot
+    limit_ms = 500
     prev = None
     count = elapsed = gaps = paired = 0
     with ExitStack() as stack:
@@ -135,7 +139,31 @@ def main():
             print('Recording. Press Ctrl+C here to stop, even if the plot closes.', flush=True)
         malformed = 0
         try:
-            for line in iter(stream.readline, b''):
+            if waiting:
+                print('Waiting for Sprint 5 boot banner. Press Nucleo RESET once.', flush=True)
+            while True:
+                line = stream.readline()
+                if not line:
+                    if waiting and args.port:
+                        continue
+                    if args.port:
+                        raise SystemExit('UART timeout')
+                    if waiting:
+                        raise SystemExit('No Sprint 5 boot banner')
+                    break
+                banner = b'=== SPRINT 5 ' in line
+                if waiting:
+                    if not banner:
+                        continue
+                    waiting = False
+                    print('Boot detected. Recording.', flush=True)
+                elif banner and prev is not None:
+                    raise SystemExit('New boot detected. Start a new capture.')
+                # The M6 diagnostic build switches delays mid-run. Allow
+                # the transition before the first slow PERF report arrives.
+                if (b'SPRINT 5 M6 PROFILE' in line or
+                        (line.startswith(b'S5_PERF ') and b'DELAY_MS:' in line)):
+                    limit_ms = 1500
                 if raw:
                     raw.write(line)
                     if args.port:
@@ -158,7 +186,7 @@ def main():
                         raise SystemExit('Clock reset. Start a new capture.')
                     elapsed += dt
                     gap = (row[0] != (prev[0]+1) % 2**32 or
-                           row[3] != prev[3] or dt > 500 or not dt)
+                           row[3] != prev[3] or dt > limit_ms or not dt)
                 gaps += gap
                 writer.writerow([elapsed, int(gap)] + row)
                 if args.port:
@@ -168,9 +196,6 @@ def main():
                 paired += row[4] and row[5]
                 if draw:
                     append_points(points, elapsed, gap, row)
-            else:
-                if args.port:
-                    raise SystemExit('UART timeout')
         except KeyboardInterrupt:
             pass
         if malformed:
