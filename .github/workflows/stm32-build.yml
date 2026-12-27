@@ -1,4 +1,4 @@
-name: STM32 Toolchain Validation
+name: STM32 Firmware Build and Verification
 
 on:
   push:
@@ -6,21 +6,73 @@ on:
       - main
       - "feature/**"
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
-  toolchain:
-    runs-on: ubuntu-latest
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    env:
+      FIRMWARE_DIR: firmware/stm32/cubeide_projects/sprint5-realtime-integration
 
     steps:
-      - name: Checkout Repository
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install ARM GCC Toolchain
+      - name: Run host regression tests
+        run: |
+          sh tools/sprint5/verify.sh
+
+      - name: Validate qualification tools
+        run: |
+          python3 tools/sprint5/qualification/test_analysis.py
+
+          for file in tools/sprint5/qualification/*.sh; do
+            bash -n "$file"
+          done
+
+      - name: Install ARM GCC toolchain
         run: |
           sudo apt-get update
-          sudo apt-get install -y gcc-arm-none-eabi binutils-arm-none-eabi
 
-      - name: Verify Toolchain Installation
+          sudo apt-get install -y --no-install-recommends \
+            gcc-arm-none-eabi \
+            binutils-arm-none-eabi \
+            libnewlib-arm-none-eabi \
+            libnewlib-dev
+
+      - name: Verify ARM toolchain
         run: |
           arm-none-eabi-gcc --version
           arm-none-eabi-size --version
+          arm-none-eabi-objcopy --version
+
+      - name: Compile and link STM32H753 firmware
+        run: |
+          sh tools/sprint5/qualification/build_release.sh
+
+      - name: Verify firmware artifacts
+        run: |
+          test -s "$FIRMWARE_DIR/build/qualification.elf"
+          test -s "$FIRMWARE_DIR/build/qualification.bin"
+          test -s "$FIRMWARE_DIR/build/qualification.map"
+
+          arm-none-eabi-size \
+            "$FIRMWARE_DIR/build/qualification.elf"
+
+          cd "$FIRMWARE_DIR"
+
+          sha256sum -c build/qualification-checksums.txt
+
+      - name: Publish firmware build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: stm32h753-firmware-${{ github.sha }}
+          path: |
+            ${{ env.FIRMWARE_DIR }}/build/qualification*
+          if-no-files-found: error
+          retention-days: 30
