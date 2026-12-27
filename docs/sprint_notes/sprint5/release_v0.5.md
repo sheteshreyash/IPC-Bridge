@@ -1,6 +1,6 @@
 # IPC Bridge v0.5-sprint5 — real-time IMU telemetry
 
-**Draft for release review.** RC1 has passed short Release stream and CPU headroom checks. Extended qualification remains open.
+**Draft for release review.** RC1 has passed short Release stream and CPU headroom checks. The [endurance record](bench_results.md) adds two separate Jetson runs of 380,000 and 460,000 consecutive packets at 99.965 Hz. Each observed one timestamp wrap. A separate T09 run stopped at a six-packet gap.
 
 ## What changed
 
@@ -30,7 +30,7 @@ The longer STM32 counter window and shorter Linux capture cover different interv
 ## Open qualification work
 
 - Reconcile delivered packets with aligned counters under Release, test queue and IRQ pressure, and verify recovery within one MCU boot. Investigate the unexpected boot banner and the power sequencing issue before further independent power cycling.
-- Complete the one-hour and timestamp rollover runs. Review magnetic overruns and document reference accuracy, replay and drift limitations.
-- Verify CS1 deployment, the clean target build and CI on the release commit. Record evidence or an explicitly approved scope decision for each [acceptance test](validation_plan.md).
+- Archive and align the completed endurance windows with system health logs. Classify the T09 gap. Review magnetic overruns and document reference accuracy, replay and drift limitations.
+- CS1 reproduction passed from the existing CS0 test image. Verify the clean target build and CI on the release commit. Record evidence or an explicitly approved scope decision for each [acceptance test](validation_plan.md).
 
 This is a bench prototype. It has no flight qualification.

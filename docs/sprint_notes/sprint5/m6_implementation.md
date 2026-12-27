@@ -4,9 +4,11 @@
 
 M6 answers two questions. Can the STM32 estimate attitude while the Jetson reads real IMU data at 100 Hz? What happens when the Jetson falls behind?
 
-The Release build delivered **12,000 consecutive packets at 99.948 Hz** and exceeded the 30% CPU idle target at both logging rates. When the Linux reader paused, its FIFO filled. The STM32 kept transmitting and the reader recovered. Long-duration qualification and recovery without restarting the STM32 remain open.
+The Release build delivered **12,000 consecutive packets at 99.948 Hz** and exceeded the 30% CPU idle target at both logging rates. When the Linux reader paused, its FIFO filled. The STM32 kept transmitting and the reader recovered. Both [long Jetson stream tests](bench_results.md) passed. System-level evidence review and recovery without restarting the STM32 remain open.
 
 ## How the bridge works
+
+See the [system block diagram, sample flowchart, SPI sequence and timing diagrams](diagrams.md).
 
 1. The NUCLEO-H753ZI reads the MPU9250 over SPI3, applies startup gyro bias correction and timestamps each sample. The AK8963 supplies magnetic observations when available.
 2. The attitude task processes samples in order. Mahony and the error-state Kalman filter (ESKF) estimate orientation relative to a shared starting pose. The laptop receives periodic snapshots over USART3. See [M4 estimation](m4_implementation.md) and [M5 plotting](m5_implementation.md).
@@ -30,9 +32,9 @@ Use the [CS1 wiring and driver checks](hardware_setup.md) first. Keep both board
 
 ### 1. Ubuntu laptop — build and record
 
-Import [the Sprint 5 CubeIDE project](../../../firmware/stm32/cubeide_projects/sprint5-realtime-integration/). Clean and build **Release**. Confirm `-Os -mfpu=fpv5-d16 -mfloat-abi=hard` in the compiler output. Select `Release/sprint5-realtime-integration.elf` explicitly when flashing. The supplied launch configuration points to Debug. Run without breakpoints.
+Import [the Sprint 5 CubeIDE project](../../../firmware/stm32/cubeide_projects/sprint5-realtime-integration/). Clean and build **Release**. Confirm `-Os -mfpu=fpv5-d16 -mfloat-abi=hard` in the compiler output. Select `Release/sprint5-realtime-integration.elf` explicitly when flashing. The local RC1 launch configuration selects Debug. Git ignores `*.launch`, so a clean checkout may require creating a launch configuration. Run without breakpoints.
 
-Close HTerm. Start the recorder, press Nucleo RESET once when prompted and keep this terminal open. Add `--plot` for a live graph. For unattended capture, leave plotting off.
+Install the [UART dependencies](m5_implementation.md) on the laptop. Close HTerm. Start the recorder, press Nucleo RESET once when prompted and keep this terminal open. Add `--plot` for a live graph. For unattended capture, leave plotting off.
 
 ```bash
 cd ~/Documents/IPC-Bridge
@@ -72,15 +74,18 @@ Use Bash for this pipeline. Require exit code 0 and `PASS 12000 consecutive fram
 Keep recording until the Jetson finishes and the UART shows at least 60 seconds of the slower reporting phase. Stop the laptop recorder with Ctrl+C. In the same terminal, enter the remote directory starting with `/home/shrey/` when prompted. The laptop directory starts with `/home/shreyash/`.
 
 ```bash
+set -o pipefail
 read -r -p "Jetson directory: " JET_DIR
 mkdir -p "$RUN_DIR/jetson"
-scp "shrey@10.42.0.63:$JET_DIR/*" "$RUN_DIR/jetson/"
+JETSON=shrey@10.42.0.63  # Replace with your Jetson login and address.
+scp "${JETSON}:${JET_DIR:?Enter the remote capture directory}/*" "$RUN_DIR/jetson/" &&
+test "$(cat "$RUN_DIR/jetson/exit-code.txt")" = 0 &&
 python3 tools/sprint5/check_real.py --csv "$RUN_DIR/jetson/release-test.csv" \
-    --uart "$RUN_DIR/uart.log" | tee "$RUN_DIR/overlap.txt"
+    --uart "$RUN_DIR/uart.log" | tee "$RUN_DIR/overlap.txt" &&
 python3 tools/sprint5/s5_profile.py "$RUN_DIR/uart.log" | tee "$RUN_DIR/profile.txt"
 ```
 
-Replace the SSH address if your Jetson uses a different one. A successful comparison covers only shared sequence and timestamp pairs. A missing match calls for checking the capture windows and boot identity first.
+Replace the SSH address if your Jetson uses a different one. Check both outputs. The profiler checks window lengths but does not fail automatically for low idle time. Compare each printed idle percentage with 30%. A successful comparison covers only shared sequence and timestamp pairs. A missing match calls for checking the capture windows and boot identity first.
 
 ## What changed in M6
 
@@ -139,7 +144,7 @@ Use the [validation plan](validation_plan.md) for acceptance criteria. Keep faul
 - **T05, T10 and T11.** Test firmware queue pressure and workqueue coalescing separately. Demonstrate a controlled interruption of SPI service and recovery within one MCU boot. Keep both boards powered. Review the unexpected boot and electrical isolation first.
 - **T09.** Align MCU, IRQ, driver and reader counts over at least 600 seconds on Release. Require at least 99.9% delivery of armed packets, explain losses and investigate duplicates or bad magic. A checker pass alone covers only the reader window.
 - **T12–T14.** Archive replay, drift and reference measurements, plus a live plot. Record calibration limitations and any approved scope changes.
-- **T15.** Repeat the capture procedure in two fresh directories, replacing the Jetson count and minimum duration as shown below. Let each command finish. Retain the logs and verify the wrap count in the second run.
+- **T15.** The two reader runs passed. Reuse saved logs first. For reproduction use separate fresh directories and the options below. Let each command finish. Retain the logs and verify the wrap count in the second run.
 
 | Separate Jetson runs | Checker options after `--warmup 128` |
 | --- | --- |
