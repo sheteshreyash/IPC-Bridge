@@ -55,8 +55,14 @@ def run():
     p.add_argument('--min-seconds', type=int, default=0)
     p.add_argument('--require-wrap', action='store_true')
     args = p.parse_args()
-    if args.min_seconds < 0 or (args.uart and (args.min_seconds or args.require_wrap)):
-        p.error('duration and wrap options require live capture and nonnegative time')
+    live_incompatible = args.uart and (
+        args.min_seconds or args.require_wrap
+    )
+    if args.min_seconds < 0 or live_incompatible:
+        p.error(
+            'duration and wrap options require live capture and '
+            'nonnegative time'
+        )
     if args.uart:
         if not args.csv:
             p.error('provide --csv with --uart')

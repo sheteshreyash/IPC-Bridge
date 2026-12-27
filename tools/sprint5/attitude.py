@@ -1,13 +1,14 @@
-"""Decode S5_ATT v1 records from a raw log or a live serial device."""
+"""Decode Sprint-5 attitude v1 records from a raw log or live serial device."""
+
 import argparse
 import csv
 import math
 import subprocess
 import sys
 import time
-from pathlib import Path
 from collections import deque
 from contextlib import ExitStack
+from pathlib import Path
 
 FIELDS = ('frame seq ms epoch mahony_valid eskf_valid '
           'mr_md mp_md my_md er_md ep_md ey_md '
@@ -18,7 +19,8 @@ FIELDS = ('frame seq ms epoch mahony_valid eskf_valid '
 def decode(line):
     if not line.startswith(b'S5_ATT,'):
         return
-    parts = line.strip().replace(b'<\\r>', b'').replace(b'<\\n>', b'').split(b',')
+    parts = (line.strip().replace(b'<\\r>', b'')
+             .replace(b'<\\n>', b'').split(b','))
     if len(parts) != len(FIELDS)+2 or parts[1] != b'1':
         raise ValueError('Malformed or unsupported S5_ATT record')
     row = list(map(int, parts[2:]))
@@ -100,20 +102,28 @@ def main():
     src.add_argument('--port')
     src.add_argument('--log')
     parser.add_argument('--csv', required=True)
-    parser.add_argument('--raw', help='save all UART lines for health and SPI checks')
+    parser.add_argument('--raw',
+                        help=('save all UART lines for health and SPI '
+                              'checks'))
     parser.add_argument('--wait-boot', action='store_true',
-                        help='discard input until the next Sprint 5 boot banner')
+                        help=('discard input until the next Sprint 5 boot '
+                              'banner'))
     parser.add_argument('--plot', action='store_true')
     parser.add_argument('--png', help='save replay graph without a display')
     args = parser.parse_args()
     if args.png and (args.port or args.plot):
         parser.error('--png works with --log and without --plot')
-    paths = [Path(p).expanduser().resolve() for p in (args.csv, args.raw, args.png) if p]
+    paths = [
+        Path(p).expanduser().resolve()
+        for p in (args.csv, args.raw, args.png) if p
+    ]
     if len(paths) != len(set(paths)):
         parser.error('Output paths must be distinct')
     for path in paths:
         if path.exists():
-            parser.error('Already exists. Choose a new output name for ' + str(path))
+            parser.error(
+                'Already exists. Choose a new output name for ' + str(path)
+            )
     proc = None
     draw = chart(args.png) if args.log and (args.plot or args.png) else None
     points = deque(maxlen=300 if args.port else None)
@@ -123,8 +133,10 @@ def main():
     count = elapsed = gaps = paired = 0
     with ExitStack() as stack:
         if args.port:
-            import serial
-            stream = stack.enter_context(serial.Serial(args.port, 115200, timeout=2))
+            import serial  # type: ignore[import-untyped]
+            stream = stack.enter_context(
+                serial.Serial(args.port, 115200, timeout=2)
+            )
         else:
             stream = stack.enter_context(open(args.log, 'rb'))
         out = stack.enter_context(open(args.csv, 'x', newline=''))
@@ -133,14 +145,19 @@ def main():
         writer.writerow(['elapsed_ms', 'gap'] + FIELDS)
         out.flush()
         if args.port and args.plot:
-            proc = subprocess.Popen([sys.executable, '-s', str(Path(__file__).resolve()),
-                                     '--follow-csv', args.csv])
+            proc = subprocess.Popen([
+                sys.executable, '-s', str(Path(__file__).resolve()),
+                '--follow-csv', args.csv,
+            ])
             stack.callback(stop_plot, proc)
-            print('Recording. Press Ctrl+C here to stop, even if the plot closes.', flush=True)
+            print('Recording. Press Ctrl+C here to stop, even if the plot '
+                  'closes.',
+                  flush=True)
         malformed = 0
         try:
             if waiting:
-                print('Waiting for Sprint 5 boot banner. Press Nucleo RESET once.', flush=True)
+                print('Waiting for Sprint 5 boot banner. '
+                      'Press Nucleo RESET once.', flush=True)
             while True:
                 line = stream.readline()
                 if not line:
@@ -162,14 +179,16 @@ def main():
                 # The M6 diagnostic build switches delays mid-run. Allow
                 # the transition before the first slow PERF report arrives.
                 if (b'SPRINT 5 M6 PROFILE' in line or
-                        (line.startswith(b'S5_PERF ') and b'DELAY_MS:' in line)):
+                        (line.startswith(b'S5_PERF ') and
+                         b'DELAY_MS:' in line)):
                     limit_ms = 1500
                 if raw:
                     raw.write(line)
                     if args.port:
                         raw.flush()
                 if proc is not None and proc.poll() is not None:
-                    print('Plot closed. Recording continues until Ctrl+C.', flush=True)
+                    print('Plot closed. Recording continues until Ctrl+C.',
+                          flush=True)
                     proc = None
                 try:
                     row = decode(line)
@@ -199,10 +218,12 @@ def main():
         except KeyboardInterrupt:
             pass
         if malformed:
-            print('Malformed records:', malformed)
+            print('Malformed records:',
+                  malformed)
         if not paired:
             raise SystemExit('No valid paired S5_ATT v1 samples')
-        print('%d records, %d valid pairs, %d discontinuities' % (count, paired, gaps))
+        print('%d records, %d valid pairs, %d discontinuities' %
+              (count, paired, gaps))
         if draw and args.log:
             draw(points, False)
 
