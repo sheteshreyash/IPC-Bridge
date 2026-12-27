@@ -1,0 +1,19 @@
+flowchart TD
+    S["Read IMU and apply gyro bias"] --> Q{"Room in ordered queue?"}
+    Q -->|Yes| A["Queue for attitude estimation"]
+    Q -->|No| F["Count QDROP"]
+    A --> C{"Unclipped and convertible?"}
+    F --> C
+    C -->|No| R["Count REJ"]
+    C -->|Yes| M["Overwrite latest IPC sample"]
+    M --> T["IPC task takes newest sample and counts skipped source IDs"]
+    T --> E{"Age at most 20 ms?"}
+    E -->|No| X["Count STALE"]
+    E -->|Yes| N{"PA4 NSS high?"}
+    N -->|No| B["Count NSS_LOW"]
+    N -->|Yes| H["Arm SPI1 and check TX preload and NSS"]
+    H -->|Failed| Z["Count ERR and recover SPI1"]
+    H -->|Ready| V["Raise PB1 and wait for completion"]
+    V -->|Success| Y["Count DONE and update S5_TX"]
+    V -->|Error| Z
+    V -->|50 ms timeout| W["Count TO and recover SPI1"]

@@ -2,20 +2,137 @@ name: Docs Check
 
 on:
   push:
+    branches:
+      - main
+      - "feature/**"
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   markdown-check:
     runs-on: ubuntu-latest
+
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Verify docs folder exists
+      - name: Verify documentation structure
+        shell: bash
         run: |
-          test -d docs
-          test -f README.md
-          test -f docs/sprint_notes/sprint1.md
-          test -f docs/sprint_notes/sprint2.md
-          test -f docs/sprint_notes/sprint3.md
-          test -f docs/sprint_notes/sprint4.md
+          set -euo pipefail
+
+          failed=0
+
+          check_file() {
+            if [[ -s "$1" ]]; then
+              echo "PASS $1"
+            else
+              echo "::error file=$1::Missing or empty documentation file"
+              failed=1
+            fi
+          }
+
+          check_file README.md
+
+          for sprint in {1..5}; do
+            check_file \
+              "docs/sprint_notes/sprint${sprint}/sprint${sprint}.md"
+          done
+
+          for milestone in {1..6}; do
+            check_file \
+              "docs/sprint_notes/sprint5/m${milestone}_implementation.md"
+          done
+
+          for document in \
+            architecture \
+            hardware_setup \
+            ipc_contract \
+            estimator_design \
+            requirements \
+            rtos_timing \
+            validation_plan \
+            diagrams \
+            qualification \
+            bench_results \
+            ci_release \
+            release_v0.5
+          do
+            check_file \
+              "docs/sprint_notes/sprint5/${document}.md"
+          done
+
+          exit "$failed"
+
+      - name: Verify Sprint 5 diagram assets
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          files=(
+            docs/diagrams/block_diagrams/sprint5_system_overview.mmd
+            docs/diagrams/flowcharts/sprint5_data_flow.mmd
+            docs/diagrams/sequence_diagrams/sprint5_cs1_sequence.mmd
+            docs/diagrams/timing_diagrams/sprint5_timing.mmd
+            docs/diagrams/timing_diagrams/sprint5_signals.svg
+          )
+
+          failed=0
+
+          for file in "${files[@]}"; do
+            if [[ -s "$file" ]]; then
+              echo "PASS $file"
+            else
+              echo "::error file=$file::Missing or empty diagram"
+              failed=1
+            fi
+          done
+
+          exit "$failed"
+
+      - name: Verify relative Markdown links
+        run: |
+          python3 - <<'PY'
+          import re
+          import sys
+          from pathlib import Path
+          from urllib.parse import unquote, urlsplit
+
+          errors = []
+
+          pages = [
+              Path("README.md"),
+              *Path("docs").rglob("*.md"),
+          ]
+
+          for page in pages:
+              text = page.read_text(encoding="utf-8")
+
+              text = re.sub(
+                  r"^```.*?^```",
+                  "",
+                  text,
+                  flags=re.MULTILINE | re.DOTALL,
+              )
+
+              for href in re.findall(r"\]\(([^)\n]+)\)", text):
+                  url = urlsplit(href)
+
+                  if url.scheme or url.netloc or not url.path:
+                      continue
+
+                  target = page.parent / unquote(url.path)
+
+                  if not target.exists():
+                      errors.append(f"{page} -> {href}")
+
+          if errors:
+              for error in errors:
+                  print(f"::error::Broken link {error}")
+              sys.exit(1)
+
+          print(f"PASS Checked {len(pages)} Markdown files")
+          PY

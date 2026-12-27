@@ -1,5 +1,7 @@
 # Sprint 3 Linux Kernel Driver — Jetson Nano
 
+> This page records the earlier CS0 configuration. For Sprint 5 use the [CS1 setup](../docs/sprint_notes/sprint5/hardware_setup.md) on spi0.1.
+
 This directory contains the Linux-side kernel driver for the IPC Bridge project.
 
 ## Target Platform

@@ -117,3 +117,7 @@ user/**/build/
 !/firmware/stm32/cubeide_projects/sprint4-baremetal/.settings/language.settings.xml
 *.cyclo
 *.list
+
+# Sprint 5: track CubeIDE project metadata
+!/firmware/stm32/cubeide_projects/sprint5-realtime-integration/.project
+!/firmware/stm32/cubeide_projects/sprint5-realtime-integration/.cproject

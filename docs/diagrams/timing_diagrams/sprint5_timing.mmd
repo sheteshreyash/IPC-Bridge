@@ -1,0 +1,18 @@
+sequenceDiagram
+    participant S as Sensor
+    participant M as IPC task
+    participant J as Jetson
+    S->>M: Publish latest eligible sample
+    M->>J: Raise READY after arming SPI1
+    alt Host clocks a complete packet in time
+        J->>M: CS1 low for transaction
+        Note over M,J: 288 clocks at 1 MHz take 288 microseconds
+        M-->>J: READY falls on completion callback
+        M->>M: Record DONE after validation
+    else No completion notification within 50 ms
+        M->>M: Count TO and lower READY
+        M->>M: Reset SPI1 and reinitialize
+        Note over S,M: Sensor can overwrite latest during recovery
+        M->>M: Count RST and delay 100 ms after recovery
+    end
+    M->>M: Delay 2 ms before checking mailbox again

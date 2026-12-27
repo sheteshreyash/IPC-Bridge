@@ -1,0 +1,18 @@
+flowchart TD
+    I["MPU9250 and AK8963"]
+    subgraph Board["NUCLEO-H753ZI · FreeRTOS"]
+        S["Sensor task · 100 Hz target"]
+        A["Attitude task · Mahony and ESKF"]
+        P["IPC task · SPI1 slave"]
+        D["Debug task · USART3"]
+        S -->|8 ordered samples| A
+        S -->|Latest eligible sample| P
+        S -->|Sensor status| D
+        A -->|Paired estimates| D
+        P -.->|Transfer counters| D
+    end
+    I -->|SPI3 · STM32 master| S
+    P -->|PB1 READY and PA6 MISO| J["Jetson Nano · spi0.1 master"]
+    J -->|CS1 pin 26 and clock pin 23| P
+    J -->|Linux FIFO| U["/dev/telem0 · six motion channels"]
+    D -->|ST-LINK USB| L["Laptop · attitude and health logs"]

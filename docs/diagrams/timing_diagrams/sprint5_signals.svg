@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 380" width="960" height="380" font-family="DejaVu Sans, sans-serif" fill="#183451"><title>Successful SPI1 transfer, illustrative timing</title><rect width="960" height="380" fill="#f7fafc"/><rect x="385" y="85" width="375" height="225" fill="#d9eeef"/>
+<text x="24" y="35" font-size="24">SPI1  /  One successful read</text>
+<text x="24" y="62" font-size="16">Illustrative timing • Mode 0 • Only a few clock pulses are shown</text>
+<text x="240" y="100" font-size="14">READY rises</text>
+<text x="398" y="100" font-size="14">288 clocks  ·  288 µs at 1 MHz</text>
+<text x="793" y="100" font-size="14">Completion</text>
+<path d="M260 108V310" stroke="#8397ac" stroke-dasharray="4 4"/>
+<path d="M385 108V310" stroke="#8397ac" stroke-dasharray="4 4"/>
+<path d="M760 108V310" stroke="#8397ac" stroke-dasharray="4 4"/>
+<path d="M820 108V310" stroke="#8397ac" stroke-dasharray="4 4"/>
+<text x="24" y="140" font-size="16">PB1   READY</text>
+<path d="M185 147H260V119H820V147H930" stroke="#006f73" stroke-width="3" fill="none"/>
+<text x="24" y="191" font-size="16">PA4   CS1 / NSS</text>
+<path d="M185 170H365V198H780V170H930" stroke="#006f73" stroke-width="3" fill="none"/>
+<text x="24" y="242" font-size="16">PA5   SCLK</text>
+<path d="M185 249H385v-28h15v28h15v-28h15v28h15v-28h15v28h15v-28h15v28h15v-28h15v28h15 M610 249v-28h15v28h15v-28h15v28h15v-28h15v28h15v-28h15v28h15v-28h15v28h15H930" stroke="#006f73" stroke-width="3" fill="none"/>
+<text x="24" y="293" font-size="16">PA6   MISO</text>
+<path d="M385 286L395 272H750L760 286L750 300H395Z" stroke="#006f73" stroke-width="3" fill="none"/>
+<text x="556" y="241" font-size="24">…</text>
+<text x="437" y="292" font-size="16">36 bytes transferred on MISO</text>
+<text x="24" y="346" font-size="15">Time increases to the right. IRQ latency and callback timing vary.</text>
+<text x="24" y="368" font-size="15">The waveform is schematic. It does not represent a logic analyzer capture.</text>
+</svg>
