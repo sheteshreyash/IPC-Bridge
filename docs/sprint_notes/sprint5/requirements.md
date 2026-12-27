@@ -1,6 +1,6 @@
 # Sprint 5 requirements and milestones
 
-Status: planned. Numbers below are initial engineering acceptance targets, not measured results or guarantees. Review after baseline measurements before changing targets.
+These requirements define the original acceptance targets. See [M6 results](m6_implementation.md) for measurements and outstanding checks.
 
 | ID | Requirement | Acceptance evidence |
 | --- | --- | --- |

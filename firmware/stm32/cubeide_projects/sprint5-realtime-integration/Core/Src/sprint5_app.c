@@ -22,6 +22,7 @@ typedef struct {
     uint32_t polls_failed, no_ready, bursts_failed, run_failed, spi_error;
     uint8_t mag_status, mst, stop_status, retry, last_hal, last_int;
     uint32_t cal_gap, cal_io, cal_reject;
+    uint8_t aux[5], aux_mask;
     uint8_t regs[5], read_mask;
     uint32_t state, stable, errors, drops, mag_count, mag_nr, mag_err, mag_overflow, mag_overrun, dt_ms;
     uint32_t stack_words, accepted;
@@ -119,6 +120,13 @@ restart:
         r.mag_stage=mag.init_stage; r.mst=mag.last_mst_status;
         if (!r.mag_online) {
             r.mag_err++;
+            /* Sample before Stop disables the master. The one-shot driver
+             * has already cleared SLV4_CTRL on timeout. */
+            static const uint8_t aux_regs[]={MPU9250_REG_USER_CTRL,0x24U,
+                MPU9250_REG_INT_PIN_CFG,0x31U,0x32U};
+            for(unsigned i=0;i<sizeof aux_regs;i++)
+                if(MPU9250_ReadRegister(&imu,aux_regs[i],&r.aux[i])==HAL_OK)
+                    r.aux_mask|=(uint8_t)(1U<<i);
             r.stop_status=(uint8_t)AK8963_Stop(&mag);
             /* Stop verified register writes only. Restore the full known MPU
              * configuration before attempting the stationary window. */
@@ -219,12 +227,17 @@ void Sprint5_AttitudeTask(void *arg) {
 }
 void Sprint5_DebugTask(void *arg) {
     (void)arg; SensorReport r; S5Attitude a; char line[384]; unsigned report_count=0;
-    const char hello[]="\r\n=== SPRINT 5 M5 DIAG2 RTOS SPI1 REAL 36B ATT v1 ===\r\n";
+    uint32_t run_start=0; unsigned started=0,slow=0;
+    const char hello[]="\r\n=== SPRINT 5 M6 PROFILE RTOS SPI1 REAL 36B ATT v1 ===\r\n";
     (void)HAL_UART_Transmit(&huart3,(uint8_t*)hello,sizeof(hello)-1U,100);
     for (;;) {
         r=(SensorReport){0}; a=(S5Attitude){0};
         (void)xQueuePeek(sensor_latest,&r,0); (void)xQueuePeek(attitude_latest,&a,0);
         uint32_t now=HAL_GetTick();
+        if(!started && r.state==S5_RUN && r.sample_valid) {
+            started=1; run_start=now;
+        }
+        if(started && now-run_start>=60000U) slow=1;
         unsigned v=(unsigned)(a.valid && r.sample_valid && (uint32_t)(now-a.ms)<=100U);
         sprint5_debug_stack_words=(uint32_t)uxTaskGetStackHighWaterMark(NULL);
         int len=snprintf(line,sizeof(line),"S5 STATE:%lu WHO:%02X WIA:%02X CAL:%lu G:%u MAG:%u N:%lu SEQ:%lu SV:%u DT:%lu ERR:%lu QDROP:%lu M:%lu MR:%u A:%u MV:%u V:%u EPOCH:%lu GAP:%lu CL:%lu ME:%lu ACC_MG:%ld,%ld,%ld GYRO_MDPS:%ld,%ld,%ld RPY_MD:%ld,%ld,%ld ASEQ:%lu\r\n",
@@ -249,26 +262,29 @@ void Sprint5_DebugTask(void *arg) {
             uint32_t end=DWT->CYCCNT, idle=idle_cycles, peak=peak_fusion;
             peak_fusion=0;
             taskEXIT_CRITICAL();
-            len=snprintf(line,sizeof(line),"S5_PERF HZ:%lu CYC:%lu IDLE:%lu FUSION_MAX:%lu\r\n",
+            len=snprintf(line,sizeof(line),"S5_PERF HZ:%lu CYC:%lu IDLE:%lu FUSION_MAX:%lu DELAY_MS:%u RUN_MS:%lu\r\n",
                 (unsigned long)SystemCoreClock,(unsigned long)(end-prev_cycles),
-                (unsigned long)(idle-prev_idle),(unsigned long)peak);
+                (unsigned long)(idle-prev_idle),(unsigned long)peak,
+                slow?1000U:200U,(unsigned long)(started?now-run_start:0U));
             prev_cycles=end; prev_idle=idle;
             if (len>0 && len<(int)sizeof(line))
                 (void)HAL_UART_Transmit(&huart3,(uint8_t*)line,(uint16_t)len,100);
             len=snprintf(line,sizeof(line),
-                "S5_DIAG AK:[%s] RC:%u MST:%02X STOP:%u RETRY:%u POLL:%lu DRDY_TO:%lu BURST:%lu RUNERR:%lu HAL:%u SPI3:%08lx INT:%02X MASK:%02X FIRST_WHO_PWR_IE_UC_DIV:%02X,%02X,%02X,%02X,%02X CAL_IO:%lu CAL_GAP:%lu CAL_REJ:%lu\r\n",
+                "S5_DIAG AK:[%s] RC:%u MST:%02X STOP:%u RETRY:%u POLL:%lu DRDY_TO:%lu BURST:%lu RUNERR:%lu HAL:%u SPI3:%08lx INT:%02X MASK:%02X FIRST_WHO_PWR_IE_UC_DIV:%02X,%02X,%02X,%02X,%02X CAL_IO:%lu CAL_GAP:%lu CAL_REJ:%lu AUX_MASK:%02X UC_MST_PIN_ADDR_REG:%02X,%02X,%02X,%02X,%02X\r\n",
                 r.mag_stage?r.mag_stage:"pending",(unsigned)r.mag_status,(unsigned)r.mst,
                 (unsigned)r.stop_status,(unsigned)r.retry,(unsigned long)r.polls_failed,
                 (unsigned long)r.no_ready,(unsigned long)r.bursts_failed,(unsigned long)r.run_failed,
                 (unsigned)r.last_hal,(unsigned long)r.spi_error,(unsigned)r.last_int,(unsigned)r.read_mask,
                 (unsigned)r.regs[0],(unsigned)r.regs[1],(unsigned)r.regs[2],(unsigned)r.regs[3],(unsigned)r.regs[4],
-                (unsigned long)r.cal_io,(unsigned long)r.cal_gap,(unsigned long)r.cal_reject);
+                (unsigned long)r.cal_io,(unsigned long)r.cal_gap,(unsigned long)r.cal_reject,(unsigned)r.aux_mask,
+                (unsigned)r.aux[0],(unsigned)r.aux[1],(unsigned)r.aux[2],
+                (unsigned)r.aux[3],(unsigned)r.aux[4]);
             if (len>0 && len<(int)sizeof(line))
                 (void)HAL_UART_Transmit(&huart3,(uint8_t*)line,(uint16_t)len,100);
             len=S5_IpcReport(line,sizeof(line));
             if (len>0 && len<(int)sizeof(line)) (void)HAL_UART_Transmit(&huart3,(uint8_t*)line,(uint16_t)len,100);
         }
-        (void)osDelay(200);
+        (void)osDelay(slow?1000U:200U);
     }
 }
 void Sprint5_LedTask(void *arg) {

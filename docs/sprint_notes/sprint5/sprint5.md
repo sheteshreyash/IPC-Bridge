@@ -1,37 +1,26 @@
-# Sprint 5 — Real-time heterogeneous sensor integration
+# Sprint 5 — Real-time IMU telemetry
 
-**Status:** Proposed design baseline; implementation and acceptance pending.  
-**Baseline:** `v0.4-sprint4` (`d16bbef6773e9b9857561fcd316f3823f331ada9`).  
-**Branch:** `feature/sprint5-realtime-integration`.  
-**Target release:** `v0.5-sprint5`.
+**RC1 is under bench test.** The target release is `v0.5-sprint5` on the verified main commit. Development branch `feature/sprint5-realtime-integration` builds on `v0.4-sprint4` (`d16bbef6773e9b9857561fcd316f3823f331ada9`).
 
-## Objective
+## Start here
 
-Deliver measured acceleration and angular velocity from the NUCLEO-H753ZI to Jetson Nano userspace through the existing 36-byte SPI IPC interface. Retain the nine-axis sensor path and Mahony reference estimator; add a separate error-state EKF and versioned attitude output after the basic transport works.
+The STM32 reads a single IMU and sends two outputs. The Jetson receives six motion channels over SPI at about 100 Hz. The laptop receives lower-rate attitude and health reports over USB. A live plot alone cannot confirm that Linux receives packets.
 
-## Design documents
+1. Check the [board connections and CS1 device tree](hardware_setup.md). Earlier milestones used CS0.
+2. Follow [M6](m6_implementation.md) to build Release, record both streams and verify the results.
+3. Use the [validation plan](validation_plan.md) and [release checklist](ci_release.md) to identify outstanding work. This is a bench prototype with no flight qualification.
 
-- [Requirements and milestones](../sprint5/requirements.md)
-- [System architecture and code plan](../sprint5/architecture.md)
-- [Hardware and bring-up](../sprint5/hardware_setup.md)
-- [RTOS, timing and ownership](../sprint5/rtos_timing.md)
-- [IPC protocol and Linux integration](../sprint5/ipc_contract.md)
-- [Estimator design](../sprint5/estimator_design.md)
-- [Verification and benchmarks](../sprint5/validation_plan.md)
-- [Build, CI and release](../sprint5/ci_release.md)
-- [Baseline audit and decision log](../sprint5/baseline_audit.md)
+## How the implementation evolved
 
-- [M1 implementation and bench acceptance](../sprint5/m1_implementation.md)
+| Milestone | What it added |
+| --- | --- |
+| [M1](m1_implementation.md) | FreeRTOS tasks, acquisition and gyro calibration |
+| [M2](m2_implementation.md) | Known dummy packets to test the SPI handshake |
+| [M3](m3_implementation.md) | Real acceleration and angular rate in the original 36-byte format |
+| [M4](m4_implementation.md) | Mahony and error-state Kalman estimates from shared samples |
+| [M5](m5_implementation.md) | Live plots, UART recording and offline replay |
+| [M6](m6_implementation.md) | CS1 integration, profiling, recovery tests and measured results |
 
-## Implementation order
+## Reference material
 
-1. Audit tagged source, exact local CubeIDE project and Jetson environment; reproduce Sprint 3/4 independently.
-2. Start the RTOS and port acquisition/calibration/Mahony with IPC disabled.
-3. Restore SPI1 with known dummy packets; prove handshake and recovery.
-4. Replace dummy values with measured samples and verify `/dev/telem0`.
-5. Develop and compare ESKF against Mahony, improve calibration, add versioned attitude output and plotting.
-6. Execute performance, fault and endurance tests; publish repeatable build and release evidence.
-
-## Closure rule
-
-All mandatory acceptance tests must pass or have an explicitly approved scope change. SWV is optional if equivalent plotting works. Calibration limitations must be visible; no flight-readiness claim. Historical Sprint 1–4 releases remain immutable. See [validation plan](../sprint5/validation_plan.md).
+See the [architecture](architecture.md), [task timing](rtos_timing.md), [packet layout](ipc_contract.md) and [estimator design](estimator_design.md). The [requirements](requirements.md) define the intended scope. The [baseline audit](baseline_audit.md) records the starting point.

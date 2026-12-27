@@ -1,5 +1,7 @@
 # IPC-Bridge Sprint 5 | M3 bench guide and progress record
 
+> Historical milestone. For RC1 use [CS1 on physical pin 26](hardware_setup.md) and the [M6 procedure](m6_implementation.md).
+
 Branch `feature/sprint5-realtime-integration` from `v0.4-sprint4`. M2 checkpoint committed per operator. Record its actual hash with `git rev-parse HEAD` before applying M3. This guide is provisional until the final repository and bench evidence are reviewed.
 
 ## Progress and acceptance evidence

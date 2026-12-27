@@ -50,8 +50,8 @@ For interactive replay replace --png and its filename with --plot. Keep the raw 
 
 ## Validation and M6 compatibility
 
-[M5 run 03](m5_validation.md) produced 783 decoded snapshots, 751 valid pairs and one interval of missing UART frames. The remaining invalid pairs occurred during startup and reference recovery. Live plotting was demonstrated separately. Magnetic updates were unavailable.
+M5 run 03 produced 783 decoded snapshots, 751 valid pairs and one interval of missing UART frames. The remaining invalid pairs occurred during startup and reference recovery. Live plotting was demonstrated separately. Magnetic updates were unavailable in that capture. The [M6 Release run](m6_implementation.md) recorded 939 magnetic corrections.
 
 The M6 profile changes the debug task delay from 200 to 1000 ms after 60 seconds of valid acquisition. The updated reader recognizes the M6 banner or DELAY_MS telemetry and allows up to 1500 ms between reports while still checking frame continuity and epochs. The original 500 ms threshold marked 59 ordinary slow intervals in M6 run 01. The jump from frame 84 to 173 remains a real capture gap. A missing interval cannot be reconstructed by replay.
 
-For a complete M6 comparison, start with --wait-boot and --plot, press RESET once when prompted, keep the Jetson load constant and record for three minutes. Run `python3 tools/sprint5/s5_profile.py "$run/uart.log"`. Each delay needs at least 45 usable seconds. Repeat from boot if the fast phase is short.
+For a complete M6 comparison, start with --wait-boot and --plot, press RESET once when prompted, keep the Jetson load constant and record until both phases have at least 45 usable seconds. Run `python3 tools/sprint5/s5_profile.py "$run/uart.log"`. Each delay needs at least 45 usable seconds. Repeat from boot if the fast phase is short.

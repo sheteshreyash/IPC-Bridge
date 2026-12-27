@@ -15,7 +15,7 @@ Paths below are relative to `firmware/stm32/cubeide_projects/sprint5-realtime-in
 
 ## Initialization and recovery
 
-The sensor task waits for 500 accepted samples for startup bias estimation. DIAG2 attempts AK8963 initialization before gyro calibration. If the probe fails, it stops auxiliary polling, reinitializes the MPU and retries without the magnetometer. The failure remains visible in S5_DIAG. A successful MPU identity read alone does not establish magnetometer availability.
+The sensor task waits for 500 accepted samples for startup bias estimation. The firmware attempts AK8963 initialization before gyro calibration. If the probe fails, it stops auxiliary polling, reinitializes the MPU and retries without the magnetometer. The failure remains visible in S5_DIAG. A successful MPU identity read alone does not establish magnetometer availability.
 
 Fusion acquires a 50-sample quiet window for its initial reference. The board can remain tilted and inverted. Motion can delay initialization. Relative orientation uses the inverse initial quaternion multiplied by the current quaternion. A rotation around gravity can affect multiple relative Euler components on this mount.
 
@@ -41,8 +41,8 @@ sh tools/sprint5/fusion.sh benchmarks/sprint5/M3/m3-rate-02.csv > /tmp/m3-paired
 
 The last command replays rounded six-axis measurements. It cannot reproduce magnetic updates or all firmware quality flags. Record the actual output before marking replay complete.
 
-The 60-second synthetic roll test with a 0.3°/s injected X bias reported 0.14907° Mahony RMSE and 0.01746° ESKF RMSE in both upright and inverted cases. M5 bench run 03 measured under 1° maximum disagreement per axis across 696 valid epoch 2 pairs. See [M5 validation](m5_validation.md) for conditions and exclusions.
+The 60-second synthetic roll test with a 0.3°/s injected X bias reported 0.14907° Mahony RMSE and 0.01746° ESKF RMSE in both upright and inverted cases. M5 bench run 03 measured under 1° maximum disagreement per axis across 696 valid epoch 2 pairs. Magnetic updates were unavailable in that run. See [M6](m6_implementation.md) for the later Release capture with magnetic corrections.
 
 ## Remaining acceptance work
 
-Record measured replay, long-duration drift and independent known-angle accuracy where feasible. Document the suspended mount limitation if fixture calibration is deferred. Resolve or explicitly scope out AK8963 acquisition and calibration before release. Agreement between estimators sharing the same sensors cannot establish true angle error.
+Record measured replay, long-duration drift and independent known-angle accuracy where feasible. Document the suspended mount limitation if fixture calibration is deferred. M6 confirmed AK8963 acquisition. Magnetic calibration remains open. Agreement between estimators sharing the same sensors cannot establish true angle error.

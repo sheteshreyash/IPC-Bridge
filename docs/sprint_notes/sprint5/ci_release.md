@@ -1,12 +1,18 @@
 # Build, CI/CD and release plan
 
-Status: planned.
+RC1 remains under review. The [M6 results](m6_implementation.md) cover bench observations. A clean CI run is still required.
 
 ## Baseline
 
 Current `container.yml` publishes the build image on pushes to main. The current Dockerfile provides host and AArch64 tooling, not a full ARM bare-metal firmware build environment. Tag-specific container publishing and complete STM32 compilation are Sprint 5 improvements; a successful toolchain-install check is not a firmware build.
 
-## Required changes (later, not in this documentation patch)
+## RC1 build checks
+
+Run `sh tools/sprint5/verify.sh` from the repository root for host tests. The separate `tools/sprint5/build_target.sh` script uses `-Og`. The measured CubeIDE Release build uses `-Os`. Record which binary was flashed.
+
+The supplied `docs-check.yml` expects flat paths such as `docs/sprint_notes/sprint4.md`. RC1 stores sprint notes in subdirectories. Reconcile those paths before treating the workflow as a release check.
+
+## Release checklist
 
 - Preserve historical project folders. Fix scoped `.gitignore` exceptions for actual Sprint 4 folder and new Sprint 5 folder after reviewing metadata for secrets/absolute paths. Verify `.project`, `.cproject`, `.ioc`, linker scripts and relevant `.settings` or an equivalent reproducible headless build definition. Exclude build output and host tests from target compilation.
 - Pin/document ARM GCC, Cube firmware/HAL, FreeRTOS and container base image versions. Add ARM toolchain to reproducible build environment or separate image.

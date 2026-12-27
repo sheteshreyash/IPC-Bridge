@@ -1,55 +1,35 @@
-# System architecture and proposed code layout
+# Sprint 5 architecture
 
-Status: planned. New names below are proposed, not existing files.
+The STM32 distributes each sample to two consumers. Fusion needs samples in order. SPI needs the freshest eligible sample when the master is ready.
 
 ```mermaid
 flowchart TD
-    IMU[MPU9250 and AK8963] -->|SPI3 master| S[SensorTask]
-    S -->|ordered sample queue| A[AttitudeTask]
-    S -->|latest sample mailbox| T[TelemetryTask]
-    A -->|attitude snapshot| D[DebugTask]
-    T -->|SPI1 slave and DATA_READY| K[Jetson kernel driver]
-    K -->|FIFO and poll| U[Userspace reader]
-    U --> P[CSV and plotting]
-    A -.-> X[Versioned extended telemetry later]
+    IMU[MPU9250 and AK8963] -->|SPI3| S[Sensor task]
+    S -->|Ordered queue of eight| A[Attitude task]
+    S -->|Latest sample| T[IPC task]
+    A -->|Paired estimates| D[Debug task]
+    S -->|Sensor status| D
+    D -->|USART3 via USB| L[Laptop plot and logs]
+    T -->|READY and SPI1| K[Jetson CS1 driver]
+    K -->|FIFO| U[Jetson telemetry reader]
 ```
 
-The sensor and telemetry tasks are independent of estimator success: a valid accelerometer/gyro sample remains publishable if the magnetic field is disturbed. A single estimator queue consumer maintains ordered updates. Debug output cannot block acquisition. No Jetson IPC activity until the startup calibration and transport initialization pass. Preserve original Sprint 3 and 4 project directories.
+## Source map
 
-## Proposed firmware project
+The [CubeIDE project](../../../firmware/stm32/cubeide_projects/sprint5-realtime-integration/) contains the following files under `Core/Src/`.
 
-```bash
-firmware/stm32/cubeide_projects/sprint5-realtime-integration/
-  Core/Inc/ and Core/Src/
-    main.* / freertos.c              # generated startup and RTOS hooks
-    mpu9250.* / ak8963.*             # port known-good drivers
-    sensor_calibration.*             # reuse, split into bounded startup states
-    attitude_estimator.*             # Mahony reference
-    imu_service.*                    # init, acquire, timestamp, calibrate
-    imu_sample.*                     # internal typed sample and validity flags
-    sensor_task.*                    # sole SPI3 owner
-    attitude_task.*                  # ordered sample processing
-    telemetry_task.*                 # latest valid six-axis sample
-    ipc_transport.*                  # SPI1 state machine, buffer and ready line
-    attitude_eskf.*                  # later estimator
-    diagnostics.*                    # counters, snapshots and timing
-  tests/                             # host tests, excluded from target build
-```
+| File | Responsibility |
+| --- | --- |
+| `main.c` | Peripheral setup, thread creation and scheduler startup |
+| `sprint5_app.c` | Acquisition, calibration, queues, diagnostics and profiling |
+| `s5_attitude.c` | Sample continuity, initial reference and paired filter updates |
+| `attitude_estimator.c` and `s5_eskf.c` | Mahony reference and error-state Kalman filter |
+| `s5_ipc.c` | SPI1 transfer, READY signalling, timeout and recovery |
 
-Existing shared header, kernel module and userspace reader stay in their current top-level directories. Changes to these shared components must keep legacy layout and be reviewed independently. Extended output will have a separate contract and explicit mode selection, not a longer transfer fed to a legacy reader.
+The [Linux driver](../../../kernel/telem0_driver.c) schedules an SPI read on a rising READY edge, checks the magic value and queues complete packets. The [reader](../../../tools/sprint5/check_real.py) checks sequence and timing. The [laptop tool](../../../tools/sprint5/attitude.py) decodes attitude snapshots.
 
-## Interfaces to establish before coding
+## Startup and faults
 
-| Interface | Ownership | Data |
-| --- | --- | --- |
-| Sensor read | SensorTask only | raw and physical values, acquisition timestamp, sequence, flags |
-| Estimator input | copied queue elements | accel g or SI (adapter explicit), gyro rad/s, aligned mag µT, validity |
-| Telemetry source | length-one overwrite mailbox | latest finite, valid accel/gyro sample, age |
-| SPI transmission | TelemetryTask plus bounded ISR completion | immutable 36-byte packet and transfer result |
-| Debug snapshot | producer copies under short synchronization | attitude, calibration state, counters |
+`STATE` progresses through 0 (start), 1 (warmup), 2 (gyro calibration) and 3 (run). State 4 indicates IMU failure. Fusion needs its own quiet reference window after calibration. Check validity before interpreting angles. If the magnetometer is unavailable the firmware can continue with acceleration and gyro data. A slow SPI reader can lose packets even while fusion remains healthy.
 
-No pointer into a mutable driver buffer may cross task boundaries. Do not hold a lock while performing SPI, printing or waiting. A versioned extension may include quaternion, magnetometer, status, sequence and CRC; specify it only after the base path is verified.
-
-## State machine
-
-BOOT → SELF_TEST → GYRO_CAL → REFERENCE_INIT → RUN. Faults enter DEGRADED or FAULT with diagnostics; recover through bounded reinitialization. Mag failure permits six-axis fallback; accel/gyro invalidity suppresses real-sample publication. Calibration may time out rather than hang forever. Establish startup reference with actual stationary samples; not a substitute for six-face calibration.
+See [task timing](rtos_timing.md), [wire format](ipc_contract.md) and [bench results](m6_implementation.md).

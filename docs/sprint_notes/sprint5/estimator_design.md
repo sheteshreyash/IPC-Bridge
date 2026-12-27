@@ -1,6 +1,6 @@
 # Mahony baseline and attitude error-state EKF
 
-Status: proposed; not implemented or validated in Sprint 5. Scope is attitude and gyro bias, not position/velocity navigation.
+This document records the estimator design. See [M4](m4_implementation.md) for the implemented attitude and gyro bias filter and [M6](m6_implementation.md) for measured agreement.
 
 ## Conventions
 

@@ -1,40 +1,56 @@
-# Hardware and bring-up plan
+# Sprint 5 wiring and bring-up
 
-Status: planned. Preserve the proven wiring. Verify the board revision, exact Jetson carrier, header pinout and pinmux before connecting.
+RC1 uses **physical pin 26 (CS1)** on the Jetson Nano. Pin 24 belongs to the earlier CS0 setup. The two buses below have different masters.
 
-## Sensor bus (Sprint 4 baseline)
+## SPI3 — STM32 master to MPU9250
 
-| GY-92/65 pin | NUCLEO-H753ZI |
+| IMU breakout pin | NUCLEO-H753ZI |
 | --- | --- |
 | VCC / GND | 3.3 V (verify module supply) / GND |
 | SCL/SCLK | PC10 (SPI3 SCK) |
 | SDA/SDI | PB2 (SPI3 MOSI) |
 | AD0/SDO | PC11 (SPI3 MISO) |
 | NCS | PD14 (GPIO active low) |
-| FSYNC | GND |
-| INT, EDA, ECL | Unconnected for initial polling/internal aux bus |
+| FSYNC | GND in the baseline wiring. Firmware does not use external sync. |
+| INT, EDA, ECL | Connected for initial polling/internal aux bus |
 
-Start with 64 MHz CPU, 80 MHz SPI123 kernel, SPI3 mode 0 and /128 (625 kHz as in tagged main.c). If the actual bench uses /256, record that and use the known-good setting. USART3 VCP 115200 8N1.
+RC1 uses SPI3 mode 0 with a nominal 80 MHz peripheral clock divided by 128 (625 kHz). Connect the Nucleo ST-LINK USB port to the laptop for USART3 at 115200 baud, 8N1.
 
-## Jetson transport (proposed reuse of Sprint 3 wiring)
+## SPI1 — Jetson master to STM32 slave
 
 | Jetson physical header pin | Signal | STM32 |
 | --- | --- | --- |
 | 19 | MOSI | PA7 SPI1 MOSI |
 | 21 | MISO | PA6 SPI1 MISO |
 | 23 | SCLK | PA5 SPI1 SCK |
-| 24 | CS0 | PA4 SPI1 NSS |
+| 26 | CS1, active low | PA4 SPI1 NSS |
 | 31 | DATA_READY input | PB1 output |
 | 20 | GND | GND |
 
-Use 3.3 V logic, common ground, short wires and separate appropriate power supplies; do not connect both boards' supply outputs together. Power down before wiring. SPI1 slave mode 0, hardware NSS, 8-bit MSB first; Jetson is master. Initial master rate target 500 kHz only if supported by both configurations; verify actual controller clock with DSO. Do not assume Linux bus numbering remains the same across carrier/image configurations.
+Pin numbers refer to the Jetson 40-pin header. PB1 drives Jetson GPIO200. The Jetson supplies the clock. Use mode 0, 8-bit words, MSB first and hardware chip select. The device tree sets a 1 MHz maximum.
 
-## Bring-up sequence
+Power down both boards before wiring. Use common ground and 3.3 V logic. Keep supply outputs separate. The Jetson had trouble restarting while the Nucleo remained powered. The cause is unresolved. Avoid independently power-cycling either board with the signal wires connected until power-off isolation has been verified.
 
-1. Record Nucleo board label, CubeIDE/toolchain version, clock configuration and exact firmware hash. Reproduce Sprint 4 UART output before changes.
-2. On Jetson record `uname -a`, `cat /etc/nv_tegra_release`, `ls /dev/spidev*`, `ls /sys/bus/spi/devices`, `cat /proc/interrupts`. Missing paths may be normal until pinmux/driver is set.
-3. Check actual overlay and driver binding; never have spidev and telem0 bound to the same SPI device at the same time. Use matching kernel headers and module vermagic; no blind overlay installation.
-4. With sensor pipeline running, test dummy IPC separately using logic analyzer/DSO on ready, NSS, SCLK and MISO. Then enable real packet source.
-5. For calibration and quantitative dynamic tests, use a rigid nonmagnetic mount/fixture when available. Suspended IMU is acceptable for functional development only; do not treat it as calibrated.
+## Check the Jetson configuration
 
-References: [Sprint 4 hardware](../setup/hardware_setup.md), [Sprint 3 release](../sprint_notes/release_v0.3.md). Sprint 3 documentation has inconsistent MCU naming; Sprint 5 target is H753ZI, verify pin compatibility and exact carrier before use.
+The tested Jetson ran Ubuntu 18.04.6 and kernel `4.9.337-tegra`. Its `Telem0CS1` boot entry selected `/boot/telem0-cs1.dtb`. That board-specific file is external to RC1. The [bundled overlay](../../../kernel/dts/jetson/telem0_jetson_overlay.dts) still targets CS0. It cannot reproduce this wiring unchanged.
+
+On the tested image, the controller is `/spi@7000d400`. Its existing `spi@0` child is disabled. The existing `spi@1` child uses `reg = <1>`, compatible `ipc-bridge,telem0`, status `okay`, maximum frequency 1,000,000 Hz and active-high `ready-gpios = <&gpio 200 0>`. It retains hardware CS and the original RX clock tap delay. Preserve a working boot entry. Confirm carrier and image compatibility before deploying a device tree.
+
+Run on the **Jetson** from the repository root. Check the active child before loading the module. If it still says `tegra-spidev`, resolve the boot configuration first.
+
+```bash
+tr '\0' '\n' < /sys/bus/spi/devices/spi0.1/of_node/compatible
+```
+
+With the correct binding and matching kernel headers, build and load the module if needed.
+
+```bash
+make -C kernel
+lsmod | grep -q '^telem0_driver ' || sudo insmod ./kernel/telem0_driver.ko
+readlink -e /sys/bus/spi/devices/spi0.1/driver
+ls -l /dev/telem0
+grep telem /proc/interrupts
+```
+
+Expect `/sys/bus/spi/drivers/telem0` and a character device. An interrupt count that rises by about 100 per second after calibration indicates READY activity. Verify delivery with the [M6 reader test](m6_implementation.md). A suspended IMU can demonstrate motion but needs an independent reference for accuracy measurements.

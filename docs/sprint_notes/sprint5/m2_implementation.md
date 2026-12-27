@@ -1,5 +1,7 @@
 # Sprint 5 M2 — SPI1 dummy transport
 
+> Historical milestone. For RC1 use [CS1 on physical pin 26](hardware_setup.md) and the [M6 procedure](m6_implementation.md).
+
 Hardware acceptance pending. Use the Sprint 5 project on feature/sprint5-realtime-integration. Keep the Sprint 3 driver, overlay and shared ABI unchanged for this first compatibility test. The underlying M1 checks covered short stationary captures. Dynamic response, fault recovery and full endurance remain open.
 
 ## Build and first test

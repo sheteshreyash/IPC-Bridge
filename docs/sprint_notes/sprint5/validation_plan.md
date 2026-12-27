@@ -1,6 +1,6 @@
 # Verification, performance and endurance plan
 
-Status: test plan only. All results pending. Targets are provisional; changes require a recorded decision with evidence. Record commit hash, board, toolchain, clock, firmware config, calibration, sample count, timestamp source, test conditions and pass/fail for each run.
+These are acceptance targets. See [M6 implementation and bench results](m6_implementation.md) for the evidence collected so far. Record the exact build, test conditions, sample count, timebase, evidence location and verdict for each run.
 
 | Test | Method | Initial acceptance target |
 | --- | --- | --- |
