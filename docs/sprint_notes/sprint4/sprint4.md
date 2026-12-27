@@ -16,7 +16,7 @@ Validate physical sensor acquisition and relative attitude on the STM32 independ
 
 ## Acceptance
 
-Observed HTerm logs showed functional stationary/dynamic sensor acquisition, gyro calibration, magnetic samples and stationary relative attitude. Live Expressions resolved the attitude variables. See [validation evidence](../testing/baremetal_imu_validation.md). The assembled release project requires a clean CubeIDE build and flash before tagging.
+Observed HTerm logs showed functional stationary/dynamic sensor acquisition, gyro calibration, magnetic samples and stationary relative attitude. Live Expressions resolved the attitude variables. See [validation evidence](../../testing/baremetal_imu_validation.md). The assembled release project requires a clean CubeIDE build and flash before tagging.
 
 ## Deferred
 

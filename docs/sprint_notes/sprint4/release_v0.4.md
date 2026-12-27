@@ -11,10 +11,10 @@ Release candidate notes; publish after clean build, flash verification and merge
 
 ## Evidence and limitations
 
-See [bare-metal validation](../testing/baremetal_imu_validation.md). Full accelerometer calibration is disabled; magnetic factory adjustment is not hard-/soft-iron calibration. Absolute heading, dynamic angle accuracy, long-run endurance and SWV graph remain unverified. Relative attitude refers to the suspended sensor, not the Nucleo. No error-state EKF or real sensor Jetson integration in this release.
+See [bare-metal validation](../../testing/baremetal_imu_validation.md). Full accelerometer calibration is disabled; magnetic factory adjustment is not hard-/soft-iron calibration. Absolute heading, dynamic angle accuracy, long-run endurance and SWV graph remain unverified. Relative attitude refers to the suspended sensor, not the Nucleo. No error-state EKF or real sensor Jetson integration in this release.
 
 ## Release procedure
 
 Clean/build and flash the assembled project, verify UART and Live Expressions, review staged changes, merge the feature branch into main, then create and push annotated tag `v0.4-sprint4`. Do not tag until acceptance is complete.
 
-Next: [Sprint 5](sprint5.md).
+Next: [Sprint 5](../sprint5/sprint5.md).
