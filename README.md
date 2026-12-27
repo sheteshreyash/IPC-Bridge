@@ -1,66 +1,60 @@
-# IPC Bridge — real-time IMU telemetry from STM32 to Linux
+# IPC Bridge
 
-IPC Bridge streams real accelerometer and gyroscope samples from a NUCLEO-H753ZI to a Jetson Nano at about 100 Hz. A laptop can plot relative attitude from the same IMU over USB.
+Real-time IMU telemetry from STM32H753ZI to Linux on a Jetson Nano
 
-Start with the [Sprint 5 guide](docs/sprint_notes/sprint5/sprint5.md), check the [CS1 wiring](docs/sprint_notes/sprint5/hardware_setup.md), then follow the [M6 bench procedure](docs/sprint_notes/sprint5/m6_implementation.md).
+A NUCLEO-H753ZI reads a nine-axis IMU, estimates relative orientation and sends six motion channels to Linux at about 100 Hz. A Jetson application reads one 36-byte packet at a time from `/dev/telem0`. A laptop records the two attitude estimates and system diagnostics independently over USB.
 
-## Sprint 5 bench results
+[Final report](docs/sprint_notes/sprint6/sprint6.md) · [Hardware setup](docs/sprint_notes/sprint5/hardware_setup.md) · [Packet layout](docs/sprint_notes/sprint5/ipc_contract.md) · [Diagrams](docs/sprint_notes/sprint5/diagrams.md) · [Reproduce the checks](docs/sprint_notes/sprint6/reproduce.md)
 
-The STM32 runs acquisition, attitude estimation and SPI service in separate FreeRTOS tasks. An ordered queue preserves the sample history for fusion. A one-sample mailbox keeps the next transmission fresh when Linux falls behind. The [diagrams](docs/sprint_notes/sprint5/diagrams.md) show both paths.
+## How a sample reaches Linux
 
-| Capture | Consecutive packets read on Jetson | MCU rate | UART cross-check |
-| --- | ---: | ---: | --- |
-| Debug, 640.204 s | 64,000 | 99.967 Hz | All six axes matched at 126 shared timestamps and sequence numbers |
-| Release, 120.053 s | 12,000 | 99.948 Hz | All six axes matched at 23 shared timestamps and sequence numbers |
-
-The Release build recorded 49.90% and 60.35% CPU idle at the two diagnostic delays. A separate three-second reader pause caused a 187-packet gap. The reader then recovered for 1,000 consecutive intervals. See [release status and limits](docs/sprint_notes/sprint5/release_v0.5.md).
-
-Run `sh tools/sprint5/verify.sh` from the repository root with a C compiler, Python 3 and a POSIX shell. These host tests use fixtures and require no hardware.
-
-## Development milestones
-
-| Sprint | Scope | Status |
-| --- | --- | --- |
-| 1 | Deterministic dummy telemetry over UART | Complete |
-| 2 | FreeRTOS dummy telemetry | Complete |
-| 3 | SPI + DATA_READY, Linux kernel driver, kfifo and `/dev/telem0` using dummy telemetry | Complete (Sprint 3 baseline) |
-| 4 | Standalone MPU9250/AK8963 acquisition, gyro calibration, relative quaternion attitude | Standalone bench baseline |
-| 5 | FreeRTOS real sensor pipeline, SPI1 IPC, Jetson integration, error-state EKF and system profiling | RC1 bench testing in progress |
-
-## Hardware and tools
-
-- NUCLEO-H753ZI (Sprint 4 and 5 target; earlier notes may name H743ZI)
-- GY-9250 MPU9250/AK8963 breakout
-- NVIDIA Jetson Nano Developer Kit P3450 4GB (Sprint 5 uses CS1 on physical pin 26)
-- Windows 11, Ubuntu 22.04 LTS, STM32CubeIDE
-- Sprint 3 Jetson baseline: L4T R32.7.6, Ubuntu 18.04.6 LTS, Linux 4.9.337-tegra, AArch64 (as recorded in prior release notes)
-
-## Sprint 4 standalone data path
-
-```text
-MPU9250 + AK8963 -> SPI3 -> STM32H753ZI
-    -> calibration -> Mahony-style quaternion estimator
-    -> relative roll / pitch / yaw -> USART3 / Live Expressions
+```mermaid
+flowchart TD
+    I["MPU9250 with AK8963"] -->|SPI3| S["STM32 sensor task"]
+    S -->|Ordered queue| A["Mahony and error-state Kalman filter"]
+    S -->|Latest sample| P["SPI1 slave"]
+    A -->|USART3 via ST-LINK| L["Laptop · relative angles and diagnostics"]
+    P -->|DATA_READY| J["Jetson · IRQ and SPI worker"]
+    J -->|CS1 and clock| P
+    P -->|36 bytes on MISO| J
+    J -->|Valid magic and FIFO space| U["Linux reader · /dev/telem0"]
 ```
 
-Import [`sprint4-baremetal-2`](firmware/stm32/cubeide_projects/sprint4-baremetal-2) as an existing CubeIDE project. The project is standalone: SPI1 configuration is retained, but the blocking application does not start FreeRTOS or transmit real sensor packets to the Jetson.
+Fusion needs the samples in order. Telemetry favors a fresh sample when the host is ready. That difference matters when diagnosing loss. The STM32 can complete a transfer even if the Linux FIFO later drops the packet. See the [design decisions](docs/sprint_notes/sprint6/design.md).
 
-## Sprint 3 preserved data path
+## What the bench demonstrated
 
-```text
-STM32 FreeRTOS dummy telemetry -> 36-byte packet -> SPI1 slave
-    -> DATA_READY -> Jetson IRQ -> workqueue -> SPI master
-    -> packet validation -> kfifo -> /dev/telem0 -> telemetry_reader
+| Observation | Result |
+| --- | --- |
+| Two separate Jetson endurance runs | 380,000 and 460,000 consecutive packets at 99.965 Hz, one timestamp rollover each |
+| Release stream | 12,000 consecutive packets, all six channels matched in 23 overlapping UART reports |
+| Release CPU idle at 64 MHz | 49.90% and 60.35% at the two diagnostic delays |
+| Three-second reader pause | 187 missing packets followed by 1,000 consecutive intervals |
+
+A separate capture missed six sequence numbers. Its cause remains open. The suspended IMU had no independent angle reference. This is a bench prototype with no flight qualification. See [measurements and limits](docs/sprint_notes/sprint6/results.md) and the [test matrix](docs/sprint_notes/sprint6/validation.md).
+
+## Try it without hardware
+
+From the repository root on Linux with a C compiler, Python 3 and a POSIX shell, run
+
+```bash
+sh tools/sprint5/verify.sh
+python3 tools/sprint5/qualification/test_analysis.py
 ```
 
-The previous firmware, kernel driver, shared packet ABI and reader remain unchanged.
+These commands generate test fixtures and exercise packet decoding, estimator behavior, wrap handling and analysis checks. For a physical run, start with the [CS1 wiring and driver checks](docs/sprint_notes/sprint5/hardware_setup.md). The original CS0 overlay targets a different chip select.
 
-## Documentation
+## Explore the implementation
 
-- [Sprint 4 summary](docs/sprint_notes/sprint4/sprint4.md)
-- [Sprint 4 release notes](docs/sprint_notes/sprint4/release_v0.4.md)
-- [Sprint 4 hardware setup](docs/setup/hardware_setup.md)
-- [Bare-metal validation](docs/testing/baremetal_imu_validation.md)
-- [Sprint 5 acceptance criteria](docs/sprint_notes/sprint5/validation_plan.md)
+| Component | Entry point |
+| --- | --- |
+| STM32 acquisition, RTOS tasks and filters | [Firmware sources](firmware/stm32/cubeide_projects/sprint5-realtime-integration/Core/Src/) |
+| Packet definition | [Shared C header](shared/telem0_protocol.h) |
+| IRQ, SPI transaction and FIFO | [Linux driver](kernel/telem0_driver.c) |
+| Stream verification and attitude plot | [Jetson reader](tools/sprint5/check_real.py) · [Laptop plotter](tools/sprint5/attitude.py) |
 
-Full accelerometer and magnetic calibration, independent attitude accuracy and extended endurance remain open. Live visualization uses UART. This prototype has no flight qualification.
+## Development history
+
+[1 · UART](docs/sprint_notes/sprint1/sprint1.md) → [2 · FreeRTOS](docs/sprint_notes/sprint2/sprint2.md) → [3 · Linux SPI](docs/sprint_notes/sprint3/sprint3.md) → [4 · Bare-metal IMU](docs/sprint_notes/sprint4/sprint4.md) → [5 · Real-time integration](docs/sprint_notes/sprint5/sprint5.md) → [6 · Evaluation](docs/sprint_notes/sprint6/sprint6.md)
+
+See the [project license](LICENSE). Third-party components retain their respective licenses.

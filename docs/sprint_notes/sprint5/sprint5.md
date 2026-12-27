@@ -1,6 +1,6 @@
 # Sprint 5 — Real-time IMU telemetry
 
-**RC1 is under bench test.** The target release is `v0.5-sprint5` on the verified main commit. Development branch `feature/sprint5-realtime-integration` builds on `v0.4-sprint4` (`d16bbef6773e9b9857561fcd316f3823f331ada9`).
+**Tagged baseline** · `v0.5-sprint5` at `48e5473` builds on Sprint 4. See the [final system evaluation](../sprint6/sprint6.md) for the evidence and remaining limitations.
 
 ## Start here
 
@@ -27,7 +27,7 @@ The STM32 reads a single IMU and sends two outputs. The Jetson receives six moti
 
 The [CS1 endurance results](bench_results.md) record both passing long runs and the six missing packets in the separate T09 attempt.
 
-The [draft release notes](release_v0.5.md) summarize the tested builds, deployment requirements and open checks.
+The [release notes](release_v0.5.md) summarize the tested builds, deployment requirements and open checks.
 
 ## Reference material
 
