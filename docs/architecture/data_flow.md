@@ -9,4 +9,4 @@
 7. Propagate and correct the quaternion using measured host polling interval and validity checks.
 8. Publish relative attitude and diagnostic flags via UART and debugger globals.
 
-The separate SPI1 / DATA_READY / Linux workqueue / kfifo / `/dev/telem0` pipeline remains a Sprint 3 dummy-data baseline. Thread-safe sample exchange and real packet publication are Sprint 5 work.
+The separate SPI1 / DATA_READY / Linux workqueue / kfifo / `/dev/telem0` pipeline remains a Sprint 3 dummy-data baseline. See the [integrated data paths](../sprint_notes/sprint6/design.md) for real packet publication.

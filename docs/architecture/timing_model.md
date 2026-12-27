@@ -1,6 +1,6 @@
 # Sprint 5 Timing Model
 
-**Status: planned for Sprint 5.** Sprint 4 is standalone bare-metal firmware; the existing Sprint 3 dummy telemetry ABI and transport remain unchanged. This document is a design/test plan, not evidence of real sensor IPC validation.
+**Original design proposal.** See the [implemented architecture](../sprint_notes/sprint5/architecture.md) and [measured results](../sprint_notes/sprint6/results.md) for the integrated system.
 
 ## Purpose
 

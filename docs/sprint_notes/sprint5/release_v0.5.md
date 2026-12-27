@@ -1,6 +1,6 @@
 # IPC Bridge v0.5-sprint5 — real-time IMU telemetry
 
-**Draft for release review.** RC1 has passed short Release stream and CPU headroom checks. The [endurance record](bench_results.md) adds two separate Jetson runs of 380,000 and 460,000 consecutive packets at 99.965 Hz. Each observed one timestamp wrap. A separate T09 run stopped at a six-packet gap.
+**Tagged bench baseline** · [Final system evaluation](../sprint6/sprint6.md). The bench candidate passed short Release stream and CPU headroom checks. The [endurance record](bench_results.md) adds two separate Jetson runs of 380,000 and 460,000 consecutive packets at 99.965 Hz. Each observed one timestamp wrap. A separate T09 run stopped at a six-packet gap.
 
 ## What changed
 

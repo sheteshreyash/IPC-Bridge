@@ -1,6 +1,6 @@
 # System overview — Sprint 4 baseline
 
-## Current standalone implementation
+## Historical standalone implementation
 
 ```text
 MPU9250 + AK8963 (auxiliary I2C inside MPU9250)
@@ -20,4 +20,4 @@ STM32 dummy telemetry -> SPI1 slave + DATA_READY -> Jetson IRQ
   -> /dev/telem0 -> telemetry_reader
 ```
 
-Sprint 5 combines the two paths. See [Sprint 5 plan](../sprint_notes/sprint5/sprint5.md).
+Sprint 5 combines the two paths. See [Sprint 5 implementation](../sprint_notes/sprint5/sprint5.md).
