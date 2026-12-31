@@ -2,6 +2,7 @@
 import csv
 import json
 import io
+import math
 import os
 import tempfile
 import threading
@@ -9,7 +10,7 @@ import time
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
-from server import Stream, Handler, MAGIC, MASK, HEADER, PACKET, decode, replay
+from server import Stream, Handler, MAGIC, MASK, HEADER, PACKET, decode, replay, Pose, motion
 
 AXES = [0, 0, -1000, -250, 0, 500]
 
@@ -46,6 +47,70 @@ class Checks(unittest.TestCase):
         self.assertEqual(len(stream.snapshot(3995)['rows']), 5)
         self.assertEqual(stream.snapshot(4000)['hz'], 100)
 
+    def test_inverted_start_and_ninety_seconds(self):
+        pose = Pose(90)
+        rest = [0, 0, -1000, 0, 0, 0]
+        self.assertEqual(pose.step(0, rest), [0, 0, 0, None, None])
+        for _ in range(8999):
+            result = pose.step(10, rest)
+        self.assertEqual(result[:3], [1, 89990, 1])
+        result = pose.step(10, rest)
+        self.assertEqual(result[:4], [2, 90000, 2, [0, 0, 0]])
+        self.assertEqual(result[4][:4], result[4][4:])
+        self.assertAlmostEqual(abs(result[4][1]), 1.0)  # Inverted board, zero relative angles
+        for _ in range(100):
+            result = pose.step(10, rest[:-1]+[90000])
+        self.assertAlmostEqual(result[3][2], 90, delta=.02)
+        # A second 90-second hold must not erase a deliberate rotation.
+        for _ in range(9000):
+            result = pose.step(10, rest)
+        self.assertEqual(result[:3], [2, 90000, 2])
+        self.assertAlmostEqual(result[3][2], 90, delta=.02)
+
+    def test_quiet_time_and_motion(self):
+        pose = Pose(2)
+        rest = [0, 0, 1000, 0, 0, 0]
+        for bad in [rest[:-1]+[1600], [100, 0, 995, 0, 0, 0],
+                    [0, 0, 800, 0, 0, 0]]:
+            for _ in range(151):
+                result = pose.step(10, rest)
+            self.assertEqual(result[0], 1)
+            self.assertEqual(pose.step(10, bad)[1], 0)
+        # Slow sustained yaw exceeds the block mean despite the low peak.
+        for _ in range(500):
+            self.assertNotEqual(pose.step(10, rest[:-1]+[250])[0], 2)
+        self.assertEqual(pose.step(0, rest), [0, 0, 1, None, None])
+
+    def test_pose_segment_and_time_wrap(self):
+        stream = Stream('Device', settle=1)
+        def push(i, delay=0):
+            stream.push([(MASK-30+i)&MASK, (i*10000-50000)&MASK,
+                         0, 0, 1000, 0, 0, 0], i*10000000+delay)
+        for i in range(101):
+            push(i)
+        self.assertEqual(stream.samples[-1][11][:3], [2, 1000, 1])
+        self.assertEqual(stream.wraps, 1)
+        push(102)
+        self.assertEqual(stream.samples[-1][11], [0, 0, 1, None, None])
+        for i in range(103, 203):
+            push(i)
+        self.assertEqual(stream.samples[-1][11][:3], [2, 1000, 2])
+        push(203, 1500000000)
+        self.assertEqual(stream.samples[-1][11], [0, 0, 2, None, None])
+
+    def test_known_rotation(self):
+        pose = Pose(1)
+        for _ in range(101):
+            pose.step(10, motion(0))
+        for i in range(1, 3001):
+            t = i/100
+            state, _, _, angles, rotation = pose.step(10, motion(t))
+            self.assertAlmostEqual(math.sqrt(sum(x*x for x in rotation[:4])), 1, places=5)
+            self.assertEqual(state, 2)
+            truth = [.52*math.sin(t), .35*math.sin(1.4*t), 1.2*math.sin(.55*t)]
+            for estimated, target in zip(angles, truth):
+                self.assertAlmostEqual(estimated, math.degrees(target), delta=.5)
+
     def test_pressure_csv(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / 'pressure.csv'
@@ -81,7 +146,7 @@ class Checks(unittest.TestCase):
 
     def test_http(self):
         stream = Stream('Demo')
-        for path in ['/', '/app.js', '/style.css']:
+        for path in ['/', '/app.js', '/model.js', '/viewer.js', '/style.css']:
             status, body = self.request(stream, path)
             self.assertEqual(status, 200)
             self.assertTrue(body.readline().strip())

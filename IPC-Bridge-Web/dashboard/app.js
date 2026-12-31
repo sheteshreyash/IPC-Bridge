@@ -1,7 +1,8 @@
 'use strict';
 const $ = id => document.getElementById(id);
-const colors = ['#59e2bf','#8eb1ff','#ff8a82'];
+const colors = imuModel.shades.map(h=>'#'+h);
 const channels = Array(6).fill(true);
+let streamState='Waiting', lockTime=90;
 let historyRows = [], frozen = null, span = 10000, selected = -1, mode = '';
 let cameraKey = '';
 let azimuth = -.58, elevation = .62, drag = null;
@@ -24,18 +25,16 @@ for (let i=0; i<6; i++) {
   $(i<3?'aKeys':'gKeys').append(button);
 }
 
-// Project a fixed sensor board and measured vector. Only the camera orbits.
+// This diagnostic plot uses sensor coordinates. Its camera orbits independently.
 function board(row) {
   const c=Math.cos(azimuth), s=Math.sin(azimuth);
   const u=Math.sin(elevation), v=Math.cos(elevation);
   function point([x,y,z=0]) {
-    return [200 + c*x - s*y, 165 + u*(s*x+c*y) - v*z];
+    return [200 + c*x - s*y, 165 - u*(s*x+c*y) - v*z];
   }
   const xy = p => point(p).map(n=>n.toFixed(2)).join(',');
   const line = (a,b,color,width=1) =>
     '<polyline points="'+xy(a)+' '+xy(b)+'" stroke="'+color+'" stroke-width="'+width+'" fill="none" stroke-linecap="round"/>';
-  const plate = (x,y,w,h,z,fill,stroke='none',r=2) =>
-    '<rect transform="matrix('+[c,u*s,-s,u*c,200,165-v*z].join(' ')+')" x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+r+'" fill="'+fill+'" stroke="'+stroke+'"/>';
   const camera = azimuth+','+elevation;
   if (camera!==cameraKey) {
     cameraKey=camera;
@@ -48,28 +47,14 @@ function board(row) {
       const tick = r => [r*Math.cos(a), r*Math.sin(a)];
       html+=line(tick(134), tick(i%5?139:144),i%5?'#385164':'#7393aa');
     }
-    html+=plate(-78,-54,156,108,-10,'#06151e','#34606c',8);
-    html+=plate(-78,-54,156,108,-4,'#07484e','#39938d',8);
-    html+=plate(-78,-54,156,108,0,'url(#pcb)','#63ddc2',8);
-    for(let i=0;i<10;i++){
-      const x=-63+i*14;
-      for(const sign of [-1,1]){
-        html+=line([x,sign*40],[x*.45,sign*15],'#339690');
-        html+=plate(x-4,sign*41-4,8,8,1,'#e7b961','#ffe4a5',4);
-        html+=plate(x-2,sign*41-2,4,4,1,'#0b3641','none',2);
-      }
+    for (let j=-90;j<=90;j+=30){
+      const end=Math.sqrt(99*99-j*j);
+      html+=line([-end,j],[end,j],'#304957');
+      html+=line([j,-end],[j,end],'#304957');
     }
-    for (let i=0;i<6;i++) {
-      html+=plate(37,(i-3)*9,13,5,2,'#b6c3c6');
-      html+=plate(40,(i-3)*9,7,5,3,'#776452');
-      html+=plate(-55,(i-3)*9,17,6,2,'#0d2632','#63908f');
-    }
-    html+=plate(-26,-25,52,50,2,'#06101b');
-    html+=plate(-26,-25,52,50,9,'#1e2b39','#607d8b',4);
-    html+=plate(-21,-20,5,5,10,'#aabac6');
     const vectors=[[118,0,0],[0,118,0],[0,0,122]];
     vectors.forEach((p,i)=>{
-      html+=line([0,0,10],p,colors[i],1.7);
+      html+=line([0,0,0],p,colors[i],1.7);
       const [x,y]=point(p.map(n=>n*1.13));
       html+='<text x="'+x+'" y="'+(y+4)+'" text-anchor="middle" fill="'+colors[i]+'" font-family="monospace" font-size="14">'+axes[i]+'</text>';
     });
@@ -81,8 +66,7 @@ function board(row) {
     const magnitude=Math.hypot(...a);
     $('norm').textContent=magnitude.toFixed(3);
     const tip=a.map(x=>x*Math.min(115,134/Math.max(magnitude,.001)));
-    tip[2]+=10;
-    const origin=[0,0,10];
+    const origin=[0,0,0];
     const [x,y]=point(tip),[ox,oy]=point(origin);
     const angle=Math.atan2(y-oy,x-ox)*180/Math.PI;
     html+=line(origin,tip,'#0b131c',7)+line(origin,tip,'#ffd279',4);
@@ -179,10 +163,13 @@ function draw(){
   const rows=windowRows();
   const i=selected<0?rows.length-1:Math.min(selected,rows.length-1);
   const row=rows[i];
-  chart($('accel'),0,rows,i);
-  chart($('gyro'),3,rows,i);
-  board(row);
-  $('raw').innerHTML=(row?row.slice(3):Array(8).fill('—')).map(n=>'<td>'+n+'</td>').join('');
+  displayPose(rows,i,span,lockTime,streamState,!!frozen,mode);
+  if ($('diagnostics').open) {
+    chart($('accel'),0,rows,i);
+    chart($('gyro'),3,rows,i);
+    board(row);
+  }
+  $('raw').innerHTML=(row?row.slice(3,11):Array(8).fill('—')).map(n=>'<td>'+n+'</td>').join('');
   $('cursor').max=Math.max(0,rows.length-1);
   $('cursor').value=Math.max(0,i);
   $('cursor').disabled=!frozen;
@@ -205,7 +192,7 @@ for(const button of document.querySelectorAll('[data-range]')){
     selected=-1;draw();
   };
 }
-for(const canvas of document.querySelectorAll('canvas')){
+for(const canvas of [$('accel'),$('gyro')]){
   canvas.onclick=e=>{
     if(!historyRows.length&&!frozen)return;
     if(!frozen)pause();
@@ -217,13 +204,14 @@ for(const canvas of document.querySelectorAll('canvas')){
 }
 $('export').onclick=()=>{
   const rows=windowRows();
-  const csv=[fields,...rows.map(r=>r.slice(2).join(','))].join('\n')+'\n';
+  const csv=[fields,...rows.map(r=>r.slice(2,11).join(','))].join('\n')+'\n';
   const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
   a.download='ipc-'+mode.toLowerCase()+'-'+rows[0][3]+'-'+rows[rows.length-1][3]+'.csv';
   a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),10000);
 };
+$('diagnostics').ontoggle=draw;
 window.addEventListener('resize',draw);
 
 function receive(s){
@@ -232,6 +220,9 @@ function receive(s){
     if(frozen){frozen=null;selected=-1;$('pause').textContent='Ⅱ  Pause view';}
   }
   historyRows=historyRows.concat(s.rows).slice(-3200);
+  const changed=streamState!==s.state;
+  streamState=s.state;
+  lockTime=s.settle;
   mode=s.mode;
   $('mode').textContent=mode==='Device'?'/dev/telem0':mode==='Demo'?'Synthetic demo':'CSV replay';
   $('mode').className=mode==='Device'?'tag device':'tag';
@@ -247,7 +238,7 @@ function receive(s){
     $(key).className=s[key]&&['breaks','missing'].includes(key)?'warn':'';
   }
   $('hz').textContent=s.hz!=null&&(ok||s.state==='Finished')?s.hz.toFixed(2):'—';
-  if(!frozen&&(s.rows.length||s.reset))draw();
+  if(!frozen&&(changed||s.rows.length||s.reset))draw();
 }
 
 // Opening index.html from disk is an explicitly synthetic, network-free preview.
@@ -259,12 +250,15 @@ function preview(){
     const until=Math.floor((performance.now()-start)/10)+1001;
     seq=Math.max(seq,until-3200);
     for(;seq<until;seq++){
-      const t=seq/100,r=.63*Math.sin(t*1.6),p=.47*Math.cos(t*2.1);
-      const values=[-Math.sin(p),Math.sin(r)*Math.cos(p),Math.cos(r)*Math.cos(p),
-        57.75*Math.cos(1.6*t),-56.55*Math.sin(2.1*t)*Math.cos(r),56.55*Math.sin(2.1*t)*Math.sin(r)];
-      rows.push([seq*10,false,String(seq*1e7),seq,(seq*10000)>>>0,...values.map(x=>Math.round(x*1000))]);
+      const t=seq/100,r=.52*Math.sin(t),p=.35*Math.sin(1.4*t),y=1.2*Math.sin(.55*t);
+      const dr=.52*Math.cos(t),dp=.49*Math.cos(1.4*t),dy=.66*Math.cos(.55*t);
+      const deg=x=>x*180/Math.PI;
+      const cr=Math.cos(r),sr=Math.sin(r),cp=Math.cos(p),sp=Math.sin(p);
+      const values=[-sp,sr*cp,cr*cp,...[dr-dy*sp,dp*cr+dy*sr*cp,-dp*sr+dy*cr*cp].map(deg)];
+      const pose=[2,2000,1,[r,p,y].map(deg),[...rotationMath.euler(r,p,y),1,0,0,0]];
+      rows.push([seq*10,false,String(seq*1e7),seq,(seq*10000)>>>0,...values.map(x=>Math.round(x*1000)),pose]);
     }
-    receive({mode:'Demo',state:'Streaming',count:seq,missing:0,wraps:Math.floor((seq-1)*10000/2**32),
+    receive({mode:'Demo',settle:2,state:'Streaming',count:seq,missing:0,wraps:Math.floor((seq-1)*10000/2**32),
       breaks:0,hz:100,rows,event:'',reset:false});
   }
   tick();setInterval(tick,50);
@@ -276,7 +270,10 @@ else{
   let last=performance.now();
   events.onmessage=e=>{last=performance.now();receive(JSON.parse(e.data));};
   function disconnected(){
-    $('state').textContent='Stream disconnected · last values held';
+    if(streamState==='Disconnected')return;
+    streamState='Disconnected';
+    draw();
+    $('state').textContent='Stream disconnected · last packet held';
     $('state').className='warn';
     $('hz').textContent='—';
   }

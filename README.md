@@ -6,6 +6,14 @@ A NUCLEO-H753ZI reads a nine-axis IMU, estimates relative orientation and sends 
 
 [Final report](docs/sprint_notes/sprint6/sprint6.md) · [Hardware setup](docs/sprint_notes/sprint5/hardware_setup.md) · [Packet layout](docs/sprint_notes/sprint5/ipc_contract.md) · [Diagrams](docs/sprint_notes/sprint5/diagrams.md) · [Reproduce the checks](docs/sprint_notes/sprint6/reproduce.md)
 
+## Sprint 7 · 3D IMU orientation viewer
+
+[Open the Sprint 7 guide](docs/sprint_notes/sprint7/sprint7.md) · [Web dashboard](IPC-Bridge-Web/) · [10-second synthetic demo](IPC-Bridge-3D-demo.mp4)
+
+A blue GY-92 model or XYZ cube follows the sensor's rotation in a browser. The Jetson runs the project's six-axis observer on the existing SPI measurements. The gravity view preserves startup tilt, even with the sensor hanging upside down. Relative rotation uses a saved zero. Try the synthetic demo by opening `IPC-Bridge-Web/dashboard/index.html` locally. Live Jetson validation is pending.
+
+![Synthetic 3D IMU visualization](docs/sprint_notes/sprint7/preview.png)
+
 ## How a sample reaches Linux
 
 ```mermaid
@@ -18,6 +26,8 @@ flowchart TD
     J -->|CS1 and clock| P
     P -->|36 bytes on MISO| J
     J -->|Valid magic and FIFO space| U["Linux reader · /dev/telem0"]
+    U --> O["Jetson · six-axis observer"]
+    O -->|Server-sent events| V["Browser · 3D board and telemetry"]
 ```
 
 Fusion needs the samples in order. Telemetry favors a fresh sample when the host is ready. That difference matters when diagnosing loss. The STM32 can complete a transfer even if the Linux FIFO later drops the packet. See the [design decisions](docs/sprint_notes/sprint6/design.md).
@@ -51,10 +61,11 @@ These commands generate test fixtures and exercise packet decoding, estimator be
 | STM32 acquisition, RTOS tasks and filters | [Firmware sources](firmware/stm32/cubeide_projects/sprint5-realtime-integration/Core/Src/) |
 | Packet definition | [Shared C header](shared/telem0_protocol.h) |
 | IRQ, SPI transaction and FIFO | [Linux driver](kernel/telem0_driver.c) |
+| 3D viewer, web service and tests | [Sprint 7 dashboard](IPC-Bridge-Web/dashboard/) |
 | Stream verification and attitude plot | [Jetson reader](tools/sprint5/check_real.py) · [Laptop plotter](tools/sprint5/attitude.py) |
 
 ## Development history
 
-[1 · UART](docs/sprint_notes/sprint1/sprint1.md) → [2 · FreeRTOS](docs/sprint_notes/sprint2/sprint2.md) → [3 · Linux SPI](docs/sprint_notes/sprint3/sprint3.md) → [4 · Bare-metal IMU](docs/sprint_notes/sprint4/sprint4.md) → [5 · Real-time integration](docs/sprint_notes/sprint5/sprint5.md) → [6 · Evaluation](docs/sprint_notes/sprint6/sprint6.md)
+[1 · UART](docs/sprint_notes/sprint1/sprint1.md) → [2 · FreeRTOS](docs/sprint_notes/sprint2/sprint2.md) → [3 · Linux SPI](docs/sprint_notes/sprint3/sprint3.md) → [4 · Bare-metal IMU](docs/sprint_notes/sprint4/sprint4.md) → [5 · Real-time integration](docs/sprint_notes/sprint5/sprint5.md) → [6 · Evaluation](docs/sprint_notes/sprint6/sprint6.md) → [7 · 3D viewer](docs/sprint_notes/sprint7/sprint7.md)
 
 See the [project license](LICENSE). Third-party components retain their respective licenses.

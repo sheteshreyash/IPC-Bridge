@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - Sprint-7
       - "feature/**"
   pull_request:
   workflow_dispatch:
@@ -37,7 +38,10 @@ jobs:
 
           check_file README.md
 
-          for sprint in {1..5}; do
+          check_file IPC-Bridge-Web/README.md
+          check_file IPC-Bridge-3D-demo.mp4
+
+          for sprint in {1..7}; do
             check_file \
               "docs/sprint_notes/sprint${sprint}/sprint${sprint}.md"
           done
@@ -106,6 +110,7 @@ jobs:
           pages = [
               Path("README.md"),
               *Path("docs").rglob("*.md"),
+              *Path("IPC-Bridge-Web").glob("*.md"),
           ]
 
           for page in pages:
