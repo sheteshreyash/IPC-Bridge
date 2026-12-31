@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IPC Bridge · Motion console</title>
+<link rel="stylesheet" href="style.css">
+<script defer src="app.js"></script>
+</head>
+<body>
+<header><div class="wrap bar">
+  <div class="brand"><svg width="37" height="32" viewBox="0 0 37 32" aria-hidden="true"><path d="M1 16h8l5-13 8 26 5-13h9" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/></svg>IPC Bridge</div>
+  <div class="path">MPU9250 <b>→</b> STM32H753ZI <b>→</b> Jetson Nano</div>
+  <div class="tag" id="mode">Connecting</div>
+</div></header>
+<main class="wrap">
+  <section class="bar title">
+    <div><div class="eyebrow">SENSOR TELEMETRY</div><h1>Motion console</h1></div>
+    <div class="controls">
+      <div class="ranges" aria-label="Chart window"><button data-range="2">2 s</button><button data-range="10" aria-pressed="true">10 s</button><button data-range="30">30 s</button></div>
+      <button id="pause" disabled>Ⅱ &nbsp; Pause view</button>
+      <button id="export" disabled>
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M8 1v9m-4-4 4 4 4-4M2 10v4h12v-4"/></svg> Export CSV</button>
+    </div>
+  </section>
+  <div class="bar line"><span id="state">Waiting for stream</span><span id="event" role="status"></span></div>
+  <section class="stats">
+    <div><span>MCU rate</span><strong id="hz">—</strong> Hz</div>
+    <div><span>Packets received</span><strong id="count">—</strong></div>
+    <div><span>Missing IDs</span><strong id="missing">—</strong></div>
+    <div><span>Clock wraps</span><strong id="wraps">—</strong></div>
+    <div><span>Discontinuities</span><strong id="breaks">—</strong></div>
+  </section>
+  <section class="layout">
+    <article class="instrument">
+      <div class="bar"><h2>Force vector</h2><button id="reset" title="Restore camera angle">Reset view</button></div>
+      <div id="scene">
+        <svg id="board" viewBox="0 0 400 330" role="img" aria-label="Measured specific force in the sensor frame. Drag to orbit." tabindex="0">
+          <defs>
+            <linearGradient id="pcb" x2="0.8" y2="1"><stop stop-color="#137477"/><stop offset="1" stop-color="#07353f"/></linearGradient>
+            <radialGradient id="halo"><stop stop-color="#26f1c3" stop-opacity=".13"/><stop offset="1" stop-color="#26f1c3" stop-opacity="0"/></radialGradient>
+          </defs>
+          <circle cx="200" cy="165" r="162" fill="url(#halo)"/>
+          <g id="geometry"></g><g id="vector"></g>
+        </svg>
+      </div>
+      <div class="norm"><span class="key"></span> |a| <strong id="norm">—</strong> g</div>
+      <p>Drag to orbit · Arrow keys rotate the view</p>
+      <p class="note">The gold arrow shows specific force, including gravity. The board stays in sensor coordinates.</p>
+    </article>
+    <div class="graphs">
+      <article>
+        <div class="bar"><h2>Acceleration <small>g</small></h2><div id="aKeys" class="keys"></div></div>
+        <canvas id="accel" aria-label="Acceleration history in g"></canvas>
+      </article>
+      <article>
+        <div class="bar"><h2>Angular velocity <small>°/s</small></h2><div id="gKeys" class="keys"></div></div>
+        <canvas id="gyro" aria-label="Angular velocity history in degrees per second"></canvas>
+      </article>
+    </div>
+  </section>
+  <article class="packet">
+    <div class="bar"><h2>Packet inspector</h2><span id="which">Latest sample</span></div>
+    <input type="range" min="0" max="0" value="0" disabled id="cursor" aria-label="Scrub frozen samples">
+    <div class="scroll"><table>
+      <thead><tr><th>Sequence</th><th>MCU µs</th><th>Ax mg</th><th>Ay mg</th><th>Az mg</th><th>Gx mdps</th><th>Gy mdps</th><th>Gz mdps</th></tr></thead>
+      <tbody><tr id="raw"></tr></tbody>
+    </table></div>
+  </article>
+  <footer>SPI1 · CS1 · 36 bytes <span>Pause to scrub through samples. Export saves the displayed time window.</span></footer>
+</main>
+</body>
+</html>

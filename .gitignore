@@ -121,3 +121,8 @@ user/**/build/
 # Sprint 5: track CubeIDE project metadata
 !/firmware/stm32/cubeide_projects/sprint5-realtime-integration/.project
 !/firmware/stm32/cubeide_projects/sprint5-realtime-integration/.cproject
+
+# Sprint 7 local notes and full workstation inventory
+/ChatGPT-IMU-context.md
+/IPC-Bridge-Web/file-review.local.csv
+!/IPC-Bridge-Web/file-review.csv
