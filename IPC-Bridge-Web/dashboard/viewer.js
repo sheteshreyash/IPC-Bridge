@@ -13,11 +13,36 @@ const rotationMath=(()=>{
     const c=Math.cos,s=Math.sin;
     return multiply([c(y/2),0,0,s(y/2)],multiply([c(p/2),0,s(p/2),0],[c(r/2),s(r/2),0,0]));
   }
-  function orientation(rotations,relative){
-    const q=rotations.slice(0,4);
+  const inverse=([w,x,y,z])=>[w,-x,-y,-z];
+  // Base +X points forward and +Z points out of the top. Each signed pair
+  // specifies a right-handed rotation from base coordinates to sensor axes.
+  const mounts=new Map();
+  function axis(v){
+    const i=v.findIndex(x=>Math.abs(x)>.99);
+    return (v[i]<0?'-':'+')+'XYZ'[i];
+  }
+  const quarter=Math.PI/2;
+  for(const [r,p] of [[0,0],[2,0],[1,0],[-1,0],[0,1],[0,-1]]){
+    const tilt=euler(r*quarter,p*quarter,0);
+    for(let i=0;i<4;i++){
+      const q=multiply(tilt,euler(0,0,i*quarter)), m=columns(q);
+      mounts.set(axis(m[2])+axis(m[0]),q);
+    }
+  }
+  function orientation(rotations,relative,mount){
+    const body=q=>mount?multiply(q,mount):q;
+    const q=body(rotations.slice(0,4));
     if(!relative)return unit(q);
-    const [w,x,y,z]=rotations.slice(4);
-    return unit(multiply([w,-x,-y,-z],q));
+    // Transform both poses before taking the difference, even for inverted mounts.
+    return unit(multiply(inverse(body(rotations.slice(4))),q));
+  }
+  function angles(q){
+    const [x,y,z]=columns(q);
+    const horizontal=Math.hypot(x[0],x[1]);
+    // At vertical pitch the split between yaw and roll is arbitrary. Use roll=0.
+    const vertical=horizontal<1e-6;
+    return [vertical?0:Math.atan2(y[2],z[2]),Math.atan2(-x[2],horizontal),
+            vertical?Math.atan2(-y[0],y[1]):Math.atan2(x[1],x[0])].map(a=>a*180/Math.PI);
   }
   // q and -q represent the same rotation. Take the short path around the wrap.
   function blend(from,to,t){
@@ -31,7 +56,7 @@ const rotationMath=(()=>{
       [2*(x*z+w*y),2*(y*z-w*x),1-2*(x*x+y*y)]
     ];
   }
-  return {euler,multiply,columns,orientation,blend};
+  return {euler,multiply,columns,orientation,blend,angles,mounts};
 })();
 
 const displayPose=(()=>{
@@ -39,12 +64,21 @@ const displayPose=(()=>{
   const attr=(id,key,value)=>el(id).setAttribute(key,value);
   const names=['roll','pitch','yaw'];
   const signed=value=>(+value.toFixed(1)>0?'+':'')+(+value.toFixed(1)).toFixed(1)+'°';
-  const {multiply,columns,euler,orientation,blend}=rotationMath;
+  const {multiply,columns,euler,orientation,blend,angles,mounts}=rotationMath;
   const canvas=el('solid'),stage=el('stage');
   const home=[-.45,.9];
   let [az,elev]=home;
   let kind='board',showAxes=true,drag=null,renderer=null,lastCamera='';
-  let lastRotation=null,target=null,startPose=null,source=null,previousKey='',anim=0;
+  let lastRotation=null,target=null,startPose=null,previousKey='',anim=0;
+  let relative=false,mount=null,cache=new WeakMap(),redraw=null;
+  function projected(pose){
+    if(!pose || !pose[4])return null;
+    if(!cache.has(pose)){
+      const q=orientation(pose[4],relative,mount);
+      cache.set(pose,{q,rpy:angles(q),epoch:pose[2]});
+    }
+    return cache.get(pose);
+  }
   const point=([x,y,z],m,s=1)=>[0,1].map(i=>
     (i===1?-1:1)*s*(x*m[0][i]+y*m[1][i]+z*m[2][i]));
   function grid(camera){
@@ -82,7 +116,8 @@ const displayPose=(()=>{
   function wireframe(m,scale){
     let result='';
     for(let i=0;i<8;i++){
-      const xyz=[0,1,2].map(j=>i&(1<<j)?8:-8);
+      const sizes=kind==='base'?[12.5,8.5,.7]:[8,8,8];
+      const xyz=sizes.map((v,j)=>i&(1<<j)?v:-v);
       for(let j=0;j<3;j++){
         if(xyz[j]>0)continue;
         const tip=xyz.slice();
@@ -122,10 +157,8 @@ const displayPose=(()=>{
     catch(err){renderer=null; console.warn('Using wireframe',err);}
     el('pcbView').disabled=!renderer;
     el('pcbView').textContent=renderer?'Board':'WebGL unavailable';
-    if(!renderer)kind='cube';
-    attr('pcbView','aria-pressed',kind==='board');
-    attr('cubeView','aria-pressed',kind==='cube');
-    el('mountLabel').hidden=kind!=='board';
+    if(!renderer && kind==='board')kind='cube';
+    selectShape();
     render();
   }
   canvas.onwebglcontextlost=e=>{e.preventDefault();renderer=null;init();};
@@ -154,22 +187,43 @@ const displayPose=(()=>{
     attr('showAxes','aria-pressed',showAxes);
     render();
   };
-  for(const shape of ['pcb','cube']){
+  function selectShape(){
+    attr('pcbView','aria-pressed',kind==='board');
+    attr('baseView','aria-pressed',kind==='base');
+    attr('cubeView','aria-pressed',kind==='cube');
+    el('mountLabel').hidden=kind!=='board';
+    el('alignment').hidden=kind!=='base';
+  }
+  function selectFrame(){
+    relative=el('frame').value==='relative';
+    mount=kind==='base'?mounts.get(el('topAxis').value+el('frontAxis').value):null;
+    el('angleTitle').textContent=(kind==='base'?'Base':'IMU')+(relative?' · Relative zero':' · Gravity');
+    cache=new WeakMap();
+    previousKey='';
+    if(redraw)redraw();
+  }
+  function selectTop(){
+    const front=el('frontAxis'),previous=front.value;
+    const top=el('topAxis').value||'+Z';
+    const allowed=['+X','-X','+Y','-Y','+Z','-Z'].filter(a=>a[1]!==top[1]);
+    front.innerHTML=allowed.map(a=>'<option>'+a+'</option>').join('');
+    front.value=allowed.includes(previous)?previous:allowed[0];
+    selectFrame();
+  }
+  for(const shape of ['pcb','cube','base']){
     el(shape+'View').onclick=()=>{
-      kind=shape==='pcb'?'board':'cube';
-      attr('pcbView','aria-pressed',kind==='board');
-      attr('cubeView','aria-pressed',kind==='cube');
-      el('mountLabel').hidden=kind!=='board';
-      render();
+      kind=shape==='pcb'?'board':shape;
+      selectShape();
+      selectFrame();
     };
   }
   el('mount').onchange=render;
-  el('frame').onchange=()=>{
-    if(source)setPose(source,'',false);
-  };
+  el('frame').onchange=selectFrame;
+  el('frontAxis').onchange=selectFrame;
+  el('topAxis').onchange=selectTop;
+  selectTop();
 
   function setPose(q,key,smooth){
-    source=q;
     if(anim)window.cancelAnimationFrame(anim);
     anim=0;
     if(!q){
@@ -179,7 +233,7 @@ const displayPose=(()=>{
       return;
     }
     canvas.hidden=false;
-    target=orientation(q,el('frame').value==='relative');
+    target=q;
     if(smooth && previousKey===key && lastRotation && window.requestAnimationFrame){
       startPose=lastRotation;
       const start=performance.now();
@@ -204,11 +258,11 @@ const displayPose=(()=>{
     // Preserve breaks and suppress the vertical jump through ±180 degrees.
     let lastX=-2;
     for (const row of rows) {
-      const pose=row[11];
-      if (!pose || !pose[3]) { prev=null; continue; }
-      const x=160*(1+(row[0]-end)/span), a=pose[3][field];
+      const pose=projected(row[11]);
+      if (!pose) { prev=null; continue; }
+      const x=160*(1+(row[0]-end)/span), a=pose.rpy[field];
       const y=23-a*(field===1?22/90:22/180);
-      const split=!prev || row[1] || pose[2]!==prev[2] || Math.abs(a-prev[3][field])>180;
+      const split=!prev || row[1] || pose.epoch!==prev.epoch || Math.abs(a-prev.rpy[field])>180;
       if (split || x-lastX>=.8 || row===rows[rows.length-1]) {
         d+=(split?'M':'L')+x.toFixed(1)+' '+y.toFixed(1);
         lastX=x;
@@ -218,19 +272,21 @@ const displayPose=(()=>{
     return d;
   }
 
-  return (rows, i, span, goal, status, frozen, mode) => {
+  return function display(rows, i, span, goal, status, frozen, mode) {
+    redraw=()=>display(rows,i,span,goal,status,frozen,mode);
     const row=rows[i];
-    const [state,quiet,epoch,rpy,rotations]=row?row[11]:[0,0,0,null];
+    const [state,quiet,epoch]=row?row[11]:[0,0,0];
+    const pose=row && projected(row[11]);
     const stale=!frozen && !['Streaming','Finished'].includes(status);
-    const valid=rpy && rotations && !stale;
+    const valid=pose && !stale;
     const example=mode==='Demo';
     const locked=state===2;
     const label=frozen?'FROZEN':status==='Finished'?'REPLAY ENDED':mode==='Device'?'JETSON':mode.toUpperCase();
     el('cover').hidden=!!valid;
-    setPose(valid?rotations:null,mode+epoch,!frozen && status==='Streaming' && !!row && !row[1]);
+    setPose(valid?pose.q:null,mode+epoch,!frozen && status==='Streaming' && !!row && !row[1]);
     el('cover').textContent=stale?status+' · no live orientation':'Hold the IMU still for the first estimate';
     el('epoch').textContent=valid?'Ref '+epoch:'—';
-    el('method').textContent=(example?'Simulated motion':'Six-axis Mahony')+' · Relative yaw can drift';
+    el('method').textContent=(example?'Simulated motion':'Six-axis Mahony')+' · Local yaw can drift';
     el('quiet').max=goal*1000;
     el('quiet').value=stale?0:quiet;
     el('refState').textContent=stale?'No current estimate':locked?'Reference locked':state?'Provisional zero':'Settling';
@@ -239,7 +295,7 @@ const displayPose=(()=>{
       'Move the IMU. Later pauses preserve this zero.':
       'Keep the IMU still. Motion restarts the timer.';
     names.forEach((name,j)=>{
-      el(name).textContent=valid?signed(rpy[j]):'—';
+      el(name).textContent=valid?signed(pose.rpy[j]):'—';
       attr(name+'Trace','d',trace(rows,j,span));
     });
     el('poseStatus').textContent=!valid?'':frozen||status==='Finished'?label:'Drag to orbit';

@@ -6,15 +6,31 @@
 
 ![Blue GY-92 breakout with sensor axes and three relative angles](preview.png)
 
-*Illustration rendered offscreen with the viewer's mesh, shaders and simulated input. It is a synthetic preview. Validation with the Jetson and physical board is pending.*
+*This earlier synthetic preview shows the original relative readout. The current readout follows the frame selector. Validation with the Jetson and physical board is pending.*
 
 ## Match the sensor on your bench
 
 - **Board** is the default model. Its blue PCB, two mounting holes, header, pads, components and markings approximate the breakout visible in the [IMU wiring photo](../../../hardware/wiring/gy92-nucleoh753zi-connection.jpeg) and [combined setup](../../../hardware/wiring/gy92-nucleoh753zi-jetsonnano-connection.png). The photos do not resolve exact dimensions, component placement, pin order or chip alignment. Treat the artwork as illustrative. Use the [wiring guide](../sprint5/hardware_setup.md) for actual connections.
 - **Cube** shows a simple coordinate solid. **XYZ** toggles the sensor axes in red, mint and blue. Dashed segments point away from the camera. If WebGL is unavailable the viewer renders a rotating wireframe cube.
-- **Gravity** preserves the sensor's estimated tilt relative to vertical. Try it with the sensor tilted or inverted during initialization. At lock the displayed relative angles become zero while the board keeps its tilt. **Relative zero** shows rotation since the reference was established. The model starts flat in that frame. The numeric panel always uses relative angles.
+- **Gravity** preserves the estimated tilt, including an inverted start. Yaw uses a local horizontal direction set during initialization. **Relative zero** measures rotation from the saved pose. The numbers, traces and 3D view use the same selected frame. Only the relative angles should become zero at lock. Changing the view also recalculates the visible history.
+- **Base** represents a rigid mounting plate. The red arrow points toward its front (+X). Set the top and front directions using the [mounting check](#check-a-rigid-mount). Board and Cube always use the IMU axes.
 - **Drag** or use the arrow keys on the model to match the viewing direction. **Reset view** restores the camera without changing the sensor reference. Start with the header toward you. Gently lift the header edge and then a side edge. If the model rotates about the wrong board edge, change **PCB offset** in 90° steps. This rotates the artwork about sensor Z without changing the measured axes or the cube. The default assumes component side +Z and the long header parallel to X. Check the printed axis arrows against the hardware before claiming a physical match.
 - **What can match** — The IMU supplies rotation estimates. The six-axis stream does not establish absolute heading, the position of the board in the room or the shapes of its wires. The model stays centered. Move the sensor through a rotation to demonstrate motion. A straight lift alone should not move the model upwards.
+
+## Check a rigid mount
+
+![Synthetic rendering of the base plate with a red arrow marking the front](base.png)
+
+*The plate is schematic. Mark the same front edge on your support.*
+
+The IMU must be fixed to the same plate as the Nucleo and Jetson for all three to share a rotation. A sensor hanging from jumper wires can swing independently. In that case use **Board** to follow the sensor, or fasten it to the plate before using **Base**. Moving the Nucleo alone cannot be detected by a stationary IMU.
+
+1. Mark the plate's front edge. In **Base → Gravity**, choose which signed IMU axis points out of the plate's top and which points toward the marked edge. These settings describe the physical mounting and stay the same while turning the plate. The defaults assume IMU +Z points out of the top and +X toward the front.
+2. With the plate level and quiet, expand **Motion channels & force vector**. The axis reading roughly +1 g identifies the top. For example, a reading near −1000 mg on Z means choose −Z. If several axes share gravity significantly, the mounting may be oblique. The selectors cover the 24 perpendicular axis arrangements only.
+3. Identify the front from the sensor markings or by gently raising the marked edge and holding it still. The forward axis should gain positive specific force. If Y becomes negative while Z remains dominant, choose −Y for front. At level, verify that the plate is top-up and roll and pitch are close to zero. An offset in local yaw is expected for a rotated mounting.
+4. Wait for **Reference locked**. In **Relative zero**, lift the front and check for negative pitch, then return level. Lift the left edge (+Y when facing forward) and check for positive roll. A counterclockwise turn viewed from above should increase yaw through a small positive angle. Check with a known angle block or a marked quarter turn. Bring the plate back to the marks and record the residual, then repeat after several minutes to assess drift. Keep cable slack throughout.
+
+The browser applies the fixed base-to-sensor rotation to both the current and saved sensor quaternions. This preserves physical tilt even if the support starts on a slope. The selectors are local to each viewer. Check them when opening another browser. **PCB offset** rotates the illustration only. Raw diagnostics and CSV always use sensor coordinates. At vertical pitch, roll and yaw are coupled. The viewer chooses zero roll at the singularity and keeps the 3D quaternion continuous.
 
 ## What runs where
 
@@ -47,24 +63,27 @@ Replay an existing Jetson recording from the same directory. Choose a 10-second 
 python3 server.py --replay "$HOME/s5-evidence/m6-release-Os-dvbr8Yx0/jetson/release-test.csv" --settle-seconds 10
 ```
 
-The [archived Release example](release-replay.png) was rendered offscreen from the final sample of the 12,000-packet recording with the 90-second setting. It shows the reverse of the tilted breakout even though the three relative angles are close to zero. The provisional badge reflects the incomplete stationary hold. It is a reconstruction from the SPI data, without a camera measurement of the pose.
+The [archived Release example](release-replay.png) used the earlier relative readout and was rendered offscreen from the final sample of the 12,000-packet recording with the 90-second setting. It shows the reverse of the tilted breakout even though the three relative angles are close to zero. The provisional badge reflects the incomplete stationary hold. It is a reconstruction from the SPI data, without a camera measurement of the pose.
 
 ## Deploy the viewer on the Jetson
 
-**1. Prepare the laptop.** If the Jetson already has this Sprint 7 source, skip the transfer and build from its `IPC-Bridge-Web/dashboard` directory. Otherwise, package only the viewer and the C source it needs. From the repo root on the laptop, use the address from [M6](../sprint5/m6_implementation.md) after confirming it with `hostname -I` on the Jetson.
+**1. Update the existing clone on the Jetson.** First make sure the laptop changes you want are on GitHub's `Sprint-7` branch. In the Jetson terminal start at the repository root, using the actual clone path. Inspect `git status` and preserve any local edits before switching branches.
 
 ```bash
-make -C IPC-Bridge-Web/dashboard bundle
-scp IPC-Bridge-Web/dashboard/build/sprint7.tar.gz shrey@10.42.0.63:~/
+cd ~/IPC-Bridge
+git status --short --branch
+git fetch origin
+git checkout Sprint-7
+git merge --ff-only origin/Sprint-7
+git log -1 --oneline
 ```
 
-**2. Build on the Jetson.** The library must match the target CPU. The bundle includes no laptop binaries, raw logs or vendor SDK. These commands use a fresh directory for each deployment.
+The first checkout normally creates the local branch from `origin/Sprint-7`. If fast-forward fails, stop and inspect the branch history. No archive transfer is needed.
+
+**2. Build on the Jetson.** The native library must match the Jetson CPU. Rebuild it in the clone with Make and a C11 compiler. Node.js is optional.
 
 ```bash
-work=$(mktemp -d "$HOME/ipc-sprint7-XXXXXXXX")
-echo "$work"
-tar -xzf "$HOME/sprint7.tar.gz" -C "$work"
-cd "$work/IPC-Bridge-Web/dashboard"
+cd IPC-Bridge-Web/dashboard
 make test
 ```
 
@@ -95,10 +114,10 @@ On the laptop, start an [SSH local forward](https://man.openbsd.org/ssh.1#L) and
 ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:8080:127.0.0.1:8080 shrey@10.42.0.63
 ```
 
-For a phone and laptop on an isolated, trusted network, stop the loopback server and start a single instance bound to the Jetson's current LAN address. The example uses a short hold for a live demonstration.
+For a phone and laptop on an isolated, trusted network, stop the loopback server and start a single instance bound to the Jetson's current LAN address. The example uses the default 90-second quiet hold. Substitute the reachable address from `hostname -I`.
 
 ```bash
-python3 server.py --live --bind 10.42.0.63 --settle-seconds 10
+python3 server.py --live --bind 10.42.0.63
 ```
 
 Open [http://10.42.0.63:8080](http://10.42.0.63:8080) from the same network. Anyone who can reach that port can see telemetry. The [Python HTTP server](https://docs.python.org/3/library/http.server.html) has no authentication or TLS here. Keep it off the public Internet.
@@ -108,7 +127,7 @@ Open [http://10.42.0.63:8080](http://10.42.0.63:8080) from the same network. Any
 1. Put the sensor breakout on a small rigid, nonconductive support. Leave slack in the wires and secure the cable bundle to the support so the leads do not tug the IMU. Mark the sensor's X direction. Leave the Nucleo and Jetson in place. A tilted or inverted starting pose is allowed.
 2. Let the existing firmware finish its three-second warmup and 500 accepted stationary gyro samples. At 100 Hz the latter takes at least about five seconds. The original STM32 estimator separately collects 50 samples. Jetson startup excludes 128 frames to clear possible backlog. The Jetson timer only counts accepted stream time.
 3. The first quiet second gives a provisional pose. Roll, pitch and yaw can already move. A quiet interval restarts if the sensor moves before lock. Leave it still until **Reference locked**. At the default 90 seconds the Jetson stores the current quaternion once as the relative zero. The reference number changes. The hold is configurable from 1 to 600 seconds. Ten seconds is a practical first demo setting.
-4. Lift or gently turn the sensor support. The angle readouts follow the motion relative to the saved pose. Resting in a different pose does not erase the rotation. For a deliberate new zero, restart the server with the sensor still. Refreshing the browser leaves the shared state unchanged.
+4. Lift or gently turn the sensor support. Select **Relative zero** to measure motion from the saved pose or **Gravity** for tilt relative to vertical. Resting in a different pose does not erase the rotation. For a deliberate new zero, restart the server with the sensor still. Refreshing the browser leaves the shared state unchanged.
 
 **What this establishes.** The observer applies rotations relative to the stored quaternion, then extracts right-handed ZYX Euler angles. It preserves the IMU's physical axes. The browser rotates the model directly with the sensor-to-world quaternion or the relative quaternion, independent of Euler angle display. The initial heading is local. Mounted at an angle, a physical turn about gravity can affect multiple relative angles. Large acceleration can disturb tilt. Euler roll and yaw become ambiguous near ±90° pitch.
 
@@ -120,12 +139,12 @@ A single rest pose sets a useful zero and allows the existing startup bias estim
 
 - A missing transfer ID, duplicate, backwards jump, bad interval or more than one second between host reads segments the estimate. Require a fresh still reference after that. MCU deltas are unsigned modulo 2³² in microseconds. Normal wrap does not reset the pose. The dashboard accepts integer millisecond deltas from 2 through 20 ms. There is no boot ID in the ABI. Restart the session after known reboots.
 - After a second without data the live angles are hidden. A disconnected browser also hides the live pose. Paused samples and completed replays remain explicitly marked. A malformed packet, out-of-range axis or known dummy pattern stops the reader and displays an error.
-- `GET /events` batches the original samples and pose results roughly every 50 ms via [server-sent events](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events/Using_server-sent_events). The rolling buffer holds 3,200 samples. Rows contain `[elapsed_ms, break, host_ns_string, seq, ts_us, ax_mg, ay_mg, az_mg, gx_mdps, gy_mdps, gz_mdps, pose]`. Pose is `[state, quiet_ms, reference_number, angles, rotations]`. Rotations is null while invalid and otherwise contains the sensor-to-world quaternion followed by the reference quaternion, each in `[w,x,y,z]` order. For the relative view the browser uses `conjugate(reference) × current`. Between updates it interpolates across the short rotation path for up to 45 ms. Reference changes and scrubbing snap to the new pose. This extension is confined to the web stream. States 0, 1 and 2 mean waiting, provisional and locked. Angles are null or three degrees in roll, pitch, yaw order.
+- `GET /events` batches the original samples and pose results roughly every 50 ms via [server-sent events](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events/Using_server-sent_events). The rolling buffer holds 3,200 samples. Rows contain `[elapsed_ms, break, host_ns_string, seq, ts_us, ax_mg, ay_mg, az_mg, gx_mdps, gy_mdps, gz_mdps, pose]`. Pose is `[state, quiet_ms, reference_number, angles, rotations]`. Rotations is null while invalid and otherwise contains the sensor-to-world quaternion followed by the reference quaternion, each in `[w,x,y,z]` order. For the relative view the browser uses `conjugate(reference) × current`. Between updates it interpolates across the short rotation path for up to 45 ms. Reference changes and scrubbing snap to the new pose. This extension is confined to the web stream. States 0, 1 and 2 mean waiting, provisional and locked. The transmitted angles are null or three relative values in degrees in roll, pitch, yaw order. The viewer derives the selected angles from the quaternions.
 - Expand **Motion channels & force vector** for individual axis toggles. Pause to scrub the 3D model, angles and raw channels together. CSV export preserves the nine original input fields in the visible window. Replaying that window starts a fresh estimator. It cannot restore a reference established before the window. Use the original qualification tools separately for full recordings.
 
 ## Checks and evidence
 
-The nine Python tests cover signed decoding, wraps, gaps, bounded history, CSV playback, HTTP handlers, inverted startup, long holds, motion rejection and a known 30-second synthetic rotation. A local JavaScript smoke test checks presentation state with simulated DOM and WebGL calls. The shader programs were also compiled and the two meshes rendered offscreen with OpenGL ES. These host checks do not exercise a live browser connection. Run `node test_viewer.cjs` from the dashboard directory when Node is available. Node is optional for deployment.
+The nine Python tests cover signed decoding, wraps, gaps, bounded history, CSV playback, HTTP handlers, inverted startup, long holds, motion rejection and a known 30-second synthetic rotation. A local JavaScript test checks all 24 axis-aligned mounts, the two frames, vertical pitch and presentation state with simulated DOM and WebGL calls. The shader programs were also compiled and the board, cube and base rendered offscreen with OpenGL ES. These host checks do not exercise a live browser connection. Run `node test_viewer.cjs` from the dashboard directory when Node is available. Node is optional for deployment.
 
 | Existing recording | Rows processed | Best continuous hold up to lock | Observed behavior with the default |
 | --- | ---: | ---: | --- |

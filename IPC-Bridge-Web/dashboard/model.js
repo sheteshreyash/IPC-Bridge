@@ -96,6 +96,22 @@ const imuModel = (() => {
         x+=sign*7*scale;
       }
     }
+    if(kind==='base'){
+      // A generic mounting plate. Its red arrow marks the physical front (+X).
+      box(0,0,-.7,25,17,1.4,'34546f','182f42');
+      for(const x of [-10.8,10.8])for(const y of [-6.8,6.8]){
+        prism(ring(.68,x,y,20),.7,.18,silver,'5e778c',1);
+        strip(x-.38,y,x+.38,y,.9,.12,black);
+      }
+      for(const side of [-1,1]){
+        const z=side*.73;
+        strip(-3,0,9,0,z,.48,shades[0],side<0);
+        for(const y of [-2.2,2.2])strip(6,y,9.2,0,z,.48,shades[0],side<0);
+      }
+      print('BASE',-6,3,1.24,.74);
+      print('+X',8,-4,1,.74,shades[0]);
+      return new Float32Array(vertices);
+    }
     if(kind==='cube'){
       const base=square(0,0,15,15);
       function face(points,color){
@@ -218,7 +234,7 @@ const imuModel = (() => {
     gl.enable(gl.DEPTH_TEST);
     const rotation=gl.getUniformLocation(program,'rotation'),scale=gl.getUniformLocation(program,'scale');
     const models={};
-    for(const kind of ['board','cube']){
+    for(const kind of ['board','cube','base']){
       const data=mesh(kind),buffer=gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
       gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);

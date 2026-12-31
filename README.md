@@ -10,7 +10,7 @@ A NUCLEO-H753ZI reads a nine-axis IMU, estimates relative orientation and sends 
 
 [Open the Sprint 7 guide](docs/sprint_notes/sprint7/sprint7.md) · [Web dashboard](IPC-Bridge-Web/) · [10-second synthetic demo](IPC-Bridge-3D-demo.mp4)
 
-A blue GY-92 model or XYZ cube follows the sensor's rotation in a browser. The Jetson runs the project's six-axis observer on the existing SPI measurements. The gravity view preserves startup tilt, even with the sensor hanging upside down. Relative rotation uses a saved zero. Try the synthetic demo by opening `IPC-Bridge-Web/dashboard/index.html` locally. Live Jetson validation is pending.
+View the estimated orientation of a GY-92 board, an XYZ cube or a [rigid mounting plate](docs/sprint_notes/sprint7/sprint7.md#check-a-rigid-mount) in a browser. The Jetson runs the project's six-axis observer on the existing SPI measurements. The gravity view preserves startup tilt, even with the sensor hanging upside down. Relative rotation uses a saved zero. Yaw is local and can drift. Try the synthetic demo by opening `IPC-Bridge-Web/dashboard/index.html` locally. Live Jetson validation is pending.
 
 ![Synthetic 3D IMU visualization](docs/sprint_notes/sprint7/preview.png)
 

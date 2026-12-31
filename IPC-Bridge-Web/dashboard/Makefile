@@ -16,7 +16,7 @@ test: all
 # Small source-only bundle. Build natively on the Nano.
 bundle:
 	mkdir -p build
-	tar -czf build/sprint7.tar.gz -C ../.. LICENSE docs/sprint_notes/sprint7/sprint7.md docs/sprint_notes/sprint7/preview.png docs/sprint_notes/sprint7/release-replay.png \
+	tar -czf build/sprint7.tar.gz -C ../.. LICENSE docs/sprint_notes/sprint7/sprint7.md docs/sprint_notes/sprint7/base.png docs/sprint_notes/sprint7/preview.png docs/sprint_notes/sprint7/release-replay.png \
 	    firmware/stm32/cubeide_projects/sprint5-realtime-integration/Core/Src/attitude_estimator.c \
 	    firmware/stm32/cubeide_projects/sprint5-realtime-integration/Core/Inc/attitude_estimator.h \
 	    $(addprefix IPC-Bridge-Web/dashboard/,Makefile pose.c server.py test_dashboard.py test_viewer.cjs index.html style.css app.js model.js viewer.js)

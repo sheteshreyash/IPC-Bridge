@@ -31,10 +31,11 @@
       <div class="bar tools">
         <div class="ranges" aria-label="Shape">
           <button id="pcbView" aria-pressed="true">Board</button>
+          <button id="baseView" aria-pressed="false" title="Rigid support with the IMU fixed to it">Base</button>
           <button id="cubeView" aria-pressed="false">Cube</button>
         </div>
         <div class="controls">
-          <button id="showAxes" aria-pressed="true" title="Show sensor coordinates">XYZ</button>
+          <button id="showAxes" aria-pressed="true" title="Show selected axes">XYZ</button>
           <button id="home" title="Reset camera, leaving the reference unchanged">Reset view</button>
         </div>
       </div>
@@ -62,9 +63,16 @@
         </select></label>
         <span id="poseStatus"></span>
       </div>
+      <div id="alignment" class="lower" hidden>
+        <span>IMU axes pointing toward</span>
+        <label>Base top <select id="topAxis">
+          <option>+Z</option><option>-Z</option><option>+X</option><option>-X</option><option>+Y</option><option>-Y</option>
+        </select></label>
+        <label>Base front <select id="frontAxis"></select></label>
+      </div>
     </article>
     <article class="angles">
-      <div class="bar"><h2>Relative rotation</h2><small id="epoch">—</small></div>
+      <div class="bar"><h2 id="angleTitle">IMU · Gravity</h2><small id="epoch">—</small></div>
       <div class="readings">
         <div><span>X · Roll</span><strong id="roll">—</strong><svg viewBox="0 0 160 46"><path id="rollTrace"/></svg></div>
         <div><span>Y · Pitch</span><strong id="pitch">—</strong><svg viewBox="0 0 160 46"><path id="pitchTrace"/></svg></div>
