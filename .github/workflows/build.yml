@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - Sprint-7
       - "feature/**"
   pull_request:
 
@@ -52,3 +53,16 @@ jobs:
               --enable=warning,style,performance \
               --error-exitcode=1 \
               /workspace/user/telemetry_reader/main.cpp
+
+  dashboard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and check the Sprint 7 source bundle
+        run: |
+          make -C IPC-Bridge-Web/dashboard bundle
+          work=$(mktemp -d)
+          tar -xzf IPC-Bridge-Web/dashboard/build/sprint7.tar.gz -C "$work"
+          cd "$work/IPC-Bridge-Web/dashboard"
+          make test
+          node test_viewer.cjs

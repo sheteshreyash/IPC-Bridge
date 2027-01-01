@@ -16,6 +16,7 @@
 *.cmake text eol=lf
 
 # Binary / generated
+*.mp4 binary
 *.png binary
 *.jpg binary
 *.jpeg binary
